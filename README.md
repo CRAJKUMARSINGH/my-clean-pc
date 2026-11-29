@@ -1,137 +1,137 @@
 ﻿# My Clean PC
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=for-the-badge)](LICENSE)
-
-Silent, prompt-free Windows cache, cookie, and AI tool cleaner â€” passwords, autofill, bookmarks, and Downloads are **never** touched.
+Silent, prompt-free Windows cache, cookie, and AI tool cleaner — passwords, autofill, bookmarks, and Downloads are **never** touched.
 
 ---
 
-## ðŸ“¥ How to Download and Install
+## How to Download and Install
 
 ### Step 1: Download the Repository
 
-Choose **Method A** or **Method B**:
-
-#### Method A â€” Using Git (Recommended)
-Open PowerShell or Command Prompt and run:
+**Method A — Using Git (Recommended)**
 ```powershell
 git clone https://github.com/CRAJKUMARSINGH/my-clean-pc.git
 cd my-clean-pc
 ```
 
-#### Method B â€” Direct ZIP Download (Without Git)
-1. Click the green **Code** button on GitHub and select **Download ZIP** (or download from the repository page).
-2. Extract the ZIP archive to a folder on your computer (e.g., `E:\my-clean-pc` or `C:\my-clean-pc`).
-3. Open PowerShell or Command Prompt in that extracted folder.
+**Method B — Direct ZIP Download**
+1. Click the green **Code** button on GitHub and select **Download ZIP**.
+2. Extract the ZIP to a folder (e.g., `C:\my-clean-pc`).
+3. Open PowerShell or Command Prompt in that folder.
 
----
+### Step 2: Install
 
-### Step 2: Choose Installation Option
-
-**âš ï¸ IMPORTANT: Must be run with Administrator Privileges**
-
-You can install **Both Cleaners**, the **7-Minute Cleaner ONLY**, the **24-Minute Cleaner ONLY**, or the **Weekly Cleaner ONLY**:
+**⚠️ Run as Administrator.**
 
 | Desired Setup | 1-Click Batch File | PowerShell Command (Run as Admin) |
 |---|---|---|
-| **Install BOTH Cleaners** | Double-click `Launch-Install-Both.bat` | `powershell -ExecutionPolicy Bypass -File Install-Cleaners-Admin.ps1 -Task Both` |
-| **Install 7-Min Cleaner ONLY** | Double-click `Launch-Install-7Min-Only.bat` | `powershell -ExecutionPolicy Bypass -File Install-Cleaners-Admin.ps1 -Task 7Min` |
-| **Install 24-Min Cleaner ONLY** | Double-click `Launch-Install-24Min-Only.bat` | `powershell -ExecutionPolicy Bypass -File Install-Cleaners-Admin.ps1 -Task 24Min` |
-| **Install Weekly Cleaner ONLY** | Double-click `Launch-Install-Weekly-Only.bat` | `powershell -ExecutionPolicy Bypass -File Install-Cleaners-Admin.ps1 -Task Weekly` |
+| **Install scheduled cleaners** | Double-click `Launch-Install-Both.bat` | `powershell -ExecutionPolicy Bypass -File Install-Cleaners-Admin.ps1 -Task Both` |
+| **7-Min Cleaner only** | — | `powershell -ExecutionPolicy Bypass -File Install-Cleaners-Admin.ps1 -Task 7Min` |
+| **24-Min Cleaner only** | — | `powershell -ExecutionPolicy Bypass -File Install-Cleaners-Admin.ps1 -Task 24Min` |
+| **Weekly Cleaner only** | — | `powershell -ExecutionPolicy Bypass -File Install-Cleaners-Admin.ps1 -Task Weekly` |
+| **Space Recovery (every 10 days)** | Double-click `Install-SpaceRecovery-Schedule.bat` | `powershell -ExecutionPolicy Bypass -File Install-SpaceRecovery-Schedule.ps1` |
+| **Run Space Recovery now** | Double-click `RUN-SpaceRecovery.bat` | `powershell -ExecutionPolicy Bypass -File scripts\Recover-CDriveSpace-User.ps1` |
+| **Run Space Recovery (Admin)** | Double-click `RUN-SpaceRecovery-ADMIN.bat` | `powershell -ExecutionPolicy Bypass -File scripts\Recover-CDriveSpace.ps1` |
 
 ---
 
-## âš™ï¸ Installed Cleaner Sets
+## Installed Scheduled Tasks
 
-- **`MyCleanPC-7Min`**
-  - **Interval**: Repeats automatically **every 7 minutes** when PC is ON.
-  - **Behavior**: Runs completely hidden, cleaning caches & temp files without closing any running browsers or AI tools.
-- **`MyCleanPC-24Min`**
-  - **Interval**: Repeats automatically **every 24 minutes** when PC is ON.
-  - **Behavior**: Runs completely hidden without closing any running browsers or AI tools.
-- **`MyCleanPC-Weekly`**
-  - **Interval**: Repeats automatically **every Week (Monday at 9:00 AM)** when PC is ON.
-  - **Behavior**: Runs background cleanup using the exact same shared engine.
-
----
-
-## ðŸ“‹ Cleaner Log Files
-
-| Log File | Script / Source | Description |
+| Task | Interval | Behavior |
 |---|---|---|
-| **`ai_cleaner_log.txt`** | `scripts/ai-cache-cleaner.ps1` | Logs AI tools & browser cache cleaning runs (runs on 7-min / 24-min schedule). |
-| **`temp_cleaner_log.txt`** | `scripts/clean-pc-core.ps1` | Logs deep temporary files, AppData junk sweeps, Prefetch, Recycle Bin, and Disk Cleanup operations. |
-| **`cleanup_log.txt`** | `scripts/cleanup_task.ps1` | Logs weekly scheduled full cleanup operations. |
-
-*Note: Log files are automatically generated and saved in `%LOCALAPPDATA%\MyCleanPC\` (when installed) as well as the script folder.*
-
----
-
-## ðŸ“‚ Repository Script Breakdown & Functions
-
-| File / Script Path | Type | Function & Description |
-|---|---|---|
-| **[`Install-Cleaners-Admin.ps1`](Install-Cleaners-Admin.ps1)** | PowerShell Universal Installer | **Universal Installer**: Auto-elevates to Administrator and registers `Both` tasks (7Min + Weekly), `7Min` task only, `24Min` task only, or `Weekly` task only based on `-Task` parameter. |
-| **[`Install-Both-Cleaners-Admin.ps1`](Install-Both-Cleaners-Admin.ps1)** | PowerShell Wrapper | **Both Task Installer Wrapper**: Backward-compatible script executing `Install-Cleaners-Admin.ps1 -Task Both`. |
-| **[`Launch-Install-Both.bat`](Launch-Install-Both.bat)** | Batch Launcher | **1-Click Launcher (Both)**: Triggers UAC elevation and installs both `MyCleanPC-7Min` and `MyCleanPC-Weekly`. |
-| **[`Launch-Install-7Min-Only.bat`](Launch-Install-7Min-Only.bat)** | Batch Launcher | **1-Click Launcher (7Min Only)**: Triggers UAC elevation and installs only `MyCleanPC-7Min`. |
-| **[`Launch-Install-24Min-Only.bat`](Launch-Install-24Min-Only.bat)** | Batch Launcher | **1-Click Launcher (24Min Only)**: Triggers UAC elevation and installs only `MyCleanPC-24Min`. |
-| **[`Launch-Install-Weekly-Only.bat`](Launch-Install-Weekly-Only.bat)** | Batch Launcher | **1-Click Launcher (Weekly Only)**: Triggers UAC elevation and installs only `MyCleanPC-Weekly`. |
-| File / Script Path | Type | Function & Description |
-|---|---|---|
-| **[`scripts/Safe-Cleanup-Engine.ps1`](scripts/Safe-Cleanup-Engine.ps1)** | Core Safety Engine | **Evidence-Based Safe Engine**: Implements strict path whitelist validation, dry-run auditing, running process detection, byte-accurate space accounting, and non-destructive cache cleaning. |
-| **[`scripts/ai-cache-cleaner.ps1`](scripts/ai-cache-cleaner.ps1)** | Cleaner Wrapper | **Interval Cleaner**: Invokes `Safe-Cleanup-Engine.ps1` safely for user-session background tasks without touching cookies, passwords, history, or roaming configs. |
-| **[`scripts/clean-pc-core.ps1`](scripts/clean-pc-core.ps1)** | Shared Core Utility | **Shared Core Engine**: Manages deep temporary file cleanup, sanitized CleanMgr presets (with Downloads and rollback protection), and DNS cache flushing. |
-| **[`scripts/cleanup_task.ps1`](scripts/cleanup_task.ps1)** | Task Runner | **Weekly Task Runner**: Invoked by the weekly scheduled task to execute full safe cleaning. |
-| **[`scripts/startup-guard.ps1`](scripts/startup-guard.ps1)** | Startup Guard | **On-Demand Startup Guard**: Neutralises autostart vectors for AnyDesk and Bentley stack (services, Run registry, startup shortcuts, scheduled tasks). |
-| **[`scripts/start-on-demand.ps1`](scripts/start-on-demand.ps1)** | On-Demand Launcher | **On-Demand Launcher**: Launches AnyDesk or Bentley suite on demand only after starting required services. |
-| **[`scripts/create-startup-guard-task.ps1`](scripts/create-startup-guard-task.ps1)** | Task Installer | **Policy Re-assert Task Installer**: Registers scheduled task to re-apply on-demand policy after vendor updates. |
-| **[`tests/Test-PathSafety.ps1`](tests/Test-PathSafety.ps1)** | Automated Test Suite | **Path Safety & Integrity Tests**: Verifies rejection of protected directories (Downloads, credentials, history, system roots) and approval of valid cache paths. |
-| **[`uninstall.ps1`](uninstall.ps1)** | PowerShell Uninstaller | **Uninstaller Script**: Unregisters all `MyCleanPC` scheduled tasks and removes installation directories from `%LOCALAPPDATA%\MyCleanPC`. |
-| **[`uninstall.bat`](uninstall.bat)** | Batch Uninstaller | **1-Click Batch Uninstaller**: Launches `uninstall.ps1` with Administrator privileges. |
+| `MyCleanPC-7Min` | Every 7 minutes | Hidden AI-tool & browser cache cleaning; never closes running apps. |
+| `MyCleanPC-24Min` | Every 24 minutes | Same engine, alternate interval option. |
+| `MyCleanPC-Weekly` | Every Monday 9:00 AM | Full cleanup via `clean-pc-core.ps1`. |
+| `MyCleanPC-SpaceRecovery` | Every 10 days at 3:00 AM | C: drive space recovery (temp, caches, AI IDE Roaming deep-clean). Runs as SYSTEM. |
+| `MyCleanPC-SessionLog-12Min` | Every 12 minutes | Updates `creat.md` and this README's session log. |
 
 ---
 
-## ðŸ§¹ What It Cleans
+## Cleaner Log Files
+
+| Log File | Source | Description |
+|---|---|---|
+| `ai_cleaner_log.txt` | `scripts/ai-cache-cleaner.ps1` | AI tools & browser cache cleaning (7-min / 24-min schedule). |
+| `temp_cleaner_log.txt` | `scripts/clean-pc-core.ps1` | Deep temp files, AppData junk sweeps, Recycle Bin, Disk Cleanup. |
+| `cleanup_log.txt` | `scripts/cleanup_task.ps1` | Weekly scheduled full cleanup. |
+| `safe_cleaner_log.txt` | `scripts/Safe-Cleanup-Engine.ps1` | Safe engine audit/clean details. |
+
+*Logs are written to `%LOCALAPPDATA%\MyCleanPC\` (installed) and the script folder.*
+
+---
+
+## Repository Script Breakdown
+
+### Installers & Launchers (root)
+
+| File | Function |
+|---|---|
+| `Install-Cleaners-Admin.ps1` | Universal installer — registers `Both`/`7Min`/`24Min`/`Weekly` tasks via `-Task`. |
+| `Launch-Install-Both.bat` | 1-click UAC launcher for the standard install. |
+| `Install-SpaceRecovery-Schedule.ps1` / `.bat` | Registers the every-10-days Space Recovery task (admin). |
+| `RUN-SpaceRecovery.bat` | Runs user-level space recovery on demand. |
+| `RUN-SpaceRecovery-ADMIN.bat` | Runs admin space recovery on demand. |
+| `Fix-Edge-Passkey.bat` | 1-click launcher for the Edge passkey fix. |
+| `uninstall.ps1` / `uninstall.bat` | Removes all `MyCleanPC` scheduled tasks and `%LOCALAPPDATA%\MyCleanPC`. |
+
+### Core Scripts (`scripts/`)
+
+| File | Function |
+|---|---|
+| `Safe-Cleanup-Engine.ps1` | Safety engine: path whitelist, dry-run audit, process detection, byte-accurate accounting. |
+| `ai-cache-cleaner.ps1` | Interval cleaner wrapper for the 7/24-min tasks. |
+| `clean-pc-core.ps1` | Shared core: temp files, AppData sweeps, browsers, Recycle Bin, CleanMgr. |
+| `cleanup_task.ps1` | Weekly task runner. |
+| `Recover-CDriveSpace-User.ps1` | No-admin space recovery: temp, caches, browsers, AI IDE Roaming deep-clean. |
+| `Recover-CDriveSpace.ps1` | Admin space recovery: adds Windows Update cache, DISM cleanup, uninstall menu, large-file scan. |
+| `Master-PC-Cleanup.ps1` | One-shot deep cleaner: user profile dot-folders, Program Files stubs, ProgramData, Windows junk. |
+| `Disable-AutoStart-Updates.ps1` | Disables browser/updater/VPN autostart entries. |
+| `Fix-Edge-Passkey-Issue.ps1` | Repairs Windows Hello / passkey sign-in issues in Edge. |
+| `Startup-Cleaner.ps1` | Startup entries cleaner. |
+| `startup-guard.ps1` | On-demand startup enforcer for AnyDesk + Bentley stack. |
+| `start-on-demand.ps1` | Launches the guarded apps only when you want them. |
+| `create-startup-guard-task.ps1` | Re-assert scheduled task for the startup policy. |
+
+---
+
+## What It Cleans
 
 | Target Area | Scope & Details |
 |---|---|
-| **Modern Browser Caches** | Chrome (all profiles), Edge, Firefox, Brave, Vivaldi, Opera<br>â€¢ `Cache`, `Code Cache` (js/wasm), `GPUCache`, `ShaderCache`, `DawnCache`<br>â€¢ Firefox `cache2`, `startupCache`, `jumpListCache`, `thumbnails` |
-| **AI Tools & Developer Caches** | Cursor, Windsurf, VS Code, Devin, Trae, Antigravity IDE<br>â€¢ Local `%LOCALAPPDATA%` cache subdirectories only |
-| **Windows Temporary Files** | `%TEMP%`, `%LOCALAPPDATA%\Temp` (preserving files modified in the last 24h)<br>â€¢ `C:\Windows\Temp` (unlocked temp files with Admin rights) |
-| **Windows System Caches** | Thumbnail Cache, Icon Cache, safe CleanMgr preset (sanitized) |
+| **Modern Browser Caches** | Chrome (all profiles), Edge, Firefox, Brave, Vivaldi, Opera, Yandex, etc.<br>• `Cache`, `Code Cache`, `GPUCache`, `ShaderCache`, `DawnCache`<br>• Firefox `cache2`, `startupCache`, `jumpListCache` |
+| **AI Tools & Developer Caches** | Cursor, Windsurf, Kiro, Qoder, Trae, Devin, Antigravity IDE, Replit, VS Code<br>• Cache subdirectories in both `%LOCALAPPDATA%` and `%APPDATA%` |
+| **AI IDE Roaming Deep-Clean** | Space Recovery scripts empty all non-settings folders inside `%APPDATA%\<AI IDE>` roots (IndexedDB, Local Storage, Service Worker, logs, Crashpad, etc.) |
+| **Windows Temporary Files** | `%TEMP%`, `%LOCALAPPDATA%\Temp`, `C:\Windows\Temp`, INetCache, WER reports |
+| **Windows System** | Thumbnail/Icon caches, Recycle Bin, CleanMgr preset, Windows Update download cache, DISM component cleanup (admin script) |
+| **Dev Tool Caches** | pip, npm, yarn, NuGet, Steam shader/depot cache, Teams/Zoom/Discord/Slack caches |
 
 ---
 
-## ðŸ›¡ï¸ What It Never Touches (Safeguards)
+## What It Never Touches (Safeguards)
 
-- **Downloads Folder** â€” `%USERPROFILE%\Downloads` is 100% PRESERVED with strict path barriers.
-- **Passwords & Vaults** â€” `Login Data`, `key4.db`, `logins.json`, credential stores are NEVER touched.
-- **Bookmarks & Favorites** â€” `Bookmarks`, `places.sqlite`, bookmarks HTML are NEVER touched.
-- **Cookies & Sessions** â€” `Cookies`, `Network\Cookies`, `cookies.sqlite` are NEVER touched.
-- **Browsing History** â€” `History`, `Visited Links`, `places.sqlite` are NEVER touched.
-- **Autofill / Form Data** â€” `Web Data`, `formhistory.sqlite`, `Autofill` are NEVER touched.
-- **Roaming Profiles & Settings** â€” `%APPDATA%\Cursor`, `%APPDATA%\Windsurf`, `%APPDATA%\Antigravity IDE` configurations and chats are NEVER touched.
-- **Windows Prefetch & Event Logs** â€” Preserved intact to prevent performance degradation and maintain system diagnostic logs.
-- **Registry MachineGuid** â€” Strictly off-limits to preserve Windows activation and licensing integrity.
-- **Windows Update Rollback Files** â€” `Previous Installations` (`Windows.old`) and restore points are NEVER deleted.
+- **Downloads Folder** — `%USERPROFILE%\Downloads` is 100% PRESERVED.
+- **Passwords & Vaults** — `Login Data`, `key4.db`, `logins.json`, credential stores are NEVER touched.
+- **Bookmarks & Favorites** — `Bookmarks`, `places.sqlite`, bookmarks HTML are NEVER touched.
+- **Browsing History** — `History`, `Visited Links`, `places.sqlite` are NEVER touched.
+- **App Settings** — `%APPDATA%\<AI IDE>\User`, `Backups`, and root config files (`Preferences`, `Local State`, `config.json`) are preserved by the Roaming deep-clean.
+- **Windows Prefetch & Event Logs** — Preserved for performance and diagnostics.
+- **Registry MachineGuid** — Off-limits to preserve Windows activation integrity.
+- **Windows Update Rollback** — `Windows.old` and restore points are NEVER deleted.
 
 ---
 
-## ðŸš€ On-Demand Startup Guard
+## On-Demand Startup Guard
 
 Stops AnyDesk and the Bentley stack from starting with Windows. They launch **only when you launch them.**
 
-### Targets:
+| App | Executable |
+|---|---|
+| AnyDesk | `AnyDesk.exe` |
+| Bentley CONNECTION Client | `Bentley.Connect.Client.exe` |
+| Bentley Licensing Service | `Bentley.Licensing.Service.exe` |
+| Bentley SPC Server | `Bentley.Structural.PropertyCatalog.Server.exe` |
 
-| App | Executable | Path |
-|---|---|---|
-| AnyDesk | `AnyDesk.exe` | `C:\Program Files (x86)\AnyDesk\` |
-| Bentley CONNECTION Client | `Bentley.Connect.Client.exe` | `C:\Program Files\Common Files\Bentley Shared\CONNECTION Client\` |
-| Bentley Licensing Service | `Bentley.Licensing.Service.exe` | `C:\Program Files\Common Files\Bentley Shared\CONNECTION Client\LicenseService\` |
-| Bentley SPC Server | `Bentley.Structural.PropertyCatalog.Server.exe` | `C:\Program Files (x86)\Bentley\Engineering\SPC Server v8i SS4\` |
-
-Neutralised autostart vectors: services (`StartMode` -> Manual), `Run`/`RunOnce` values, Startup-folder shortcuts, and scheduled tasks. All changes are backed up to `%ProgramData%\My-Clean-PC\startup-guard.json`.
+Neutralised autostart vectors: services (`StartMode` → Manual), `Run`/`RunOnce` values, Startup-folder shortcuts, and scheduled tasks. Changes are backed up to `%ProgramData%\My-Clean-PC\startup-guard.json`.
 
 ```powershell
 cd scripts
@@ -157,9 +157,7 @@ Use `-Target AnyDesk` or `-Target Bentley` to scope it, and `-Hard` to set servi
 
 ---
 
-## ðŸ—‘ï¸ How to Uninstall
-
-To remove scheduled tasks and delete installed files:
+## How to Uninstall
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File uninstall.ps1
@@ -169,7 +167,7 @@ powershell -ExecutionPolicy Bypass -File uninstall.ps1
 
 ---
 
-## ðŸ—’ï¸ Session Log
+## Session Log
 
 > Auto-updated every 12 minutes. Full log in [`creat.md`](creat.md).
 
@@ -180,12 +178,6 @@ powershell -ExecutionPolicy Bypass -File uninstall.ps1
 | 2026-11-29 | Session log auto-updated at 2026-11-29 09:12 via `session-log-12min` hook |
 | 2026-11-28 | Session log auto-updated at 2026-11-28 07:00 via `session-log-12min` hook |
 | 2026-11-27 | Session log auto-updated at 2026-11-27 23:48 via `session-log-12min` hook |
-| 10:00 | Read `DUE-TASKS.txt` â€” identified 6 AI IDE Roaming paths to clean (Antigravity IDE, Cursor, DEVIN, TRAE, WINDSURF, KIRO) |
+| 10:00 | Read `DUE-TASKS.txt` — identified 6 AI IDE Roaming paths to clean (Antigravity IDE, Cursor, DEVIN, TRAE, WINDSURF, KIRO) |
 | 10:05 | Updated `Safe-Cleanup-Engine.ps1` + `clean-pc-core.ps1` to cover all 6 paths; committed `9715629`; pushed to `origin/main`; installed to `%LOCALAPPDATA%\MyCleanPC` |
-| 10:15 | Created `creat.md` session log; set up 12-min auto-update hook (`session-log-12min`); standing order: `creat.md` + `README.md Â§Session Log` stay in sync |
-
----
-
-## ðŸ“„ License
-
-MIT â€” see [LICENSE](LICENSE).
+| 10:15 | Created `creat.md` session log; set up 12-min auto-update hook (`session-log-12min`); standing order: `creat.md` + `README.md §Session Log` stay in sync |

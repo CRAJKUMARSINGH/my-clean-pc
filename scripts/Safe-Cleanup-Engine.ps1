@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Safe, Evidence-Based Windows 10 Cache Cleaner Engine (Enhanced AI & Roaming Suite).
 .DESCRIPTION
@@ -28,7 +28,7 @@ if ([string]::IsNullOrWhiteSpace($LogFile)) {
     $LogFile = Join-Path $scriptDir "safe_cleaner_log.txt"
 }
 
-# PERF-FIX #15 / #25: Buffered log writer — accumulate lines and flush in batches
+# PERF-FIX #15 / #25: Buffered log writer - accumulate lines and flush in batches
 # instead of calling Add-Content (open+append+flush) on every single log line.
 $script:EngineLogBuffer  = [System.Collections.Generic.List[string]]::new()
 $script:EngineLogFile    = $LogFile
@@ -115,7 +115,7 @@ $script:StrictForbiddenPatterns = @(
 
 # PERF-FIX #2: Pre-compile all forbidden-pattern regexes ONCE at load time.
 # Previously [regex]::Escape($pattern) was called inside Test-PathSafety on every
-# single file — compiling up to 35 regex objects per file checked. Now compiled once.
+# single file - compiling up to 35 regex objects per file checked. Now compiled once.
 $script:CompiledForbiddenPatterns = foreach ($p in $script:StrictForbiddenPatterns) {
     [regex]::new([regex]::Escape($p), [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
 }
@@ -197,7 +197,7 @@ function Test-PathSafety {
     if ([string]::IsNullOrWhiteSpace($Path)) { return $false }
     $norm = [System.IO.Path]::GetFullPath($Path).TrimEnd('\', '/')
 
-    # 1. Check for forbidden patterns — use pre-compiled regexes (PERF-FIX #2)
+    # 1. Check for forbidden patterns - use pre-compiled regexes (PERF-FIX #2)
     foreach ($rx in $script:CompiledForbiddenPatterns) {
         if ($rx.IsMatch($norm)) { return $false }
     }
@@ -225,14 +225,14 @@ function Test-PathSafety {
         }
     }
 
-    # 4. Whitelisted AI / Leftover App full folders — use pre-built script-level list (PERF-FIX)
+    # 4. Whitelisted AI / Leftover App full folders - use pre-built script-level list (PERF-FIX)
     foreach ($normWaf in $script:WhitelistedAppFolders) {
         if ($norm -ieq $normWaf -or $norm.StartsWith($normWaf + "\", [System.StringComparison]::OrdinalIgnoreCase)) {
             return $true
         }
     }
 
-    # 5. Target must be within an approved parent root — use pre-built list (PERF-FIX)
+    # 5. Target must be within an approved parent root - use pre-built list (PERF-FIX)
     $isTemp = $false
     foreach ($normTr in $script:TempRootNorms) {
         if ($normTr -and ($norm -ieq $normTr -or $norm.StartsWith($normTr + "\", [System.StringComparison]::OrdinalIgnoreCase))) {
@@ -428,7 +428,7 @@ function Get-SafeCleanupTargets {
         $defaultDir = Join-Path $root "Default"
         if (Test-Path -LiteralPath $defaultDir) { $profiles += $defaultDir }
         
-        # PERF: .NET EnumerateDirectories for profile discovery — no pipeline
+        # PERF: .NET EnumerateDirectories for profile discovery - no pipeline
         foreach ($profDir in [System.IO.Directory]::EnumerateDirectories($root)) {
             $profName = [System.IO.Path]::GetFileName($profDir)
             if ($profName -like "Profile *") { $profiles += $profDir }
@@ -600,6 +600,13 @@ function Audit-TargetDirectory {
     $info.SafeToClean = $true
     $info.SafetyReason = "Passed strict safety whitelist"
 
+    # AUDIT-FIX: Time-box the enumeration. Huge cache trees (SharedClientCache,
+    # %TEMP% with 80k+ files) previously blocked the audit for many minutes or hung
+    # indefinitely, stalling the whole 7-min cycle. 15s per target is plenty for a size
+    # estimate; oversized trees are still cleaned - just not precisely measured.
+    $auditDeadline = [System.Diagnostics.Stopwatch]::StartNew()
+    $maxAuditMs = 15000
+
     try {
         # PERF-FIX #1 (audit half): Use .NET streaming enumeration instead of
         # Get-ChildItem -Recurse piped through foreach (no pipeline marshalling).
@@ -608,6 +615,10 @@ function Audit-TargetDirectory {
                 $info.FileCount++
                 $info.TotalSizeBytes += ([System.IO.FileInfo]$fp).Length
             } catch {}
+            if ($auditDeadline.ElapsedMilliseconds -gt $maxAuditMs) {
+                $info.SafetyReason = "Audit time-boxed at 15s (large tree) - proceeding with clean"
+                break
+            }
         }
     } catch {
         $info.PermissionFail++
@@ -819,7 +830,7 @@ function Invoke-SafeWindows10Cleanup {
 
     Write-EngineLog "Audit Total: $totalFoundFiles files, $(Format-SizeDisplay $totalFoundBytes) estimated across $($targets.Count) locations." "AUDIT"
 
-    # Downloads Verification — PERF-FIX #5: single .NET call instead of Get-ChildItem | Measure-Object
+    # Downloads Verification - PERF-FIX #5: single .NET call instead of Get-ChildItem | Measure-Object
     $userDownloads = Join-Path $env:USERPROFILE "Downloads"
     $downloadsCount = try {
         ([System.IO.Directory]::GetFiles($userDownloads) + [System.IO.Directory]::GetDirectories($userDownloads)).Count
@@ -876,7 +887,7 @@ function Invoke-SafeWindows10Cleanup {
     Write-EngineLog "Files Skipped:       $totalSkippedFiles (safety boundaries preserved)" "INFO"
     Write-EngineLog "Locked Files:        $totalLockedEncountered (active processes skipped safely without error)" "INFO"
 
-    # Step 8: Post-clean verify Downloads — PERF-FIX #5
+    # Step 8: Post-clean verify Downloads - PERF-FIX #5
     $downloadsCountAfter = try {
         ([System.IO.Directory]::GetFiles($userDownloads) + [System.IO.Directory]::GetDirectories($userDownloads)).Count
     } catch { 0 }

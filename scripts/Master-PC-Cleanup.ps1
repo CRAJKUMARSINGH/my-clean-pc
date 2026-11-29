@@ -1,14 +1,14 @@
-<#
+﻿<#
 .SYNOPSIS
-    Master PC Cleanup — Redundant Folder & Junk Remover
+    Master PC Cleanup - Redundant Folder & Junk Remover
     Consolidates everything done in the 4-hour cleanup session on 2026-11-10.
 
 .DESCRIPTION
     Covers four areas in one pass:
-      A. User Profile  — C:\Users\<you>\  dot-folders / dead AI IDE stubs
-      B. Program Files — PF & PF(x86) redundant 32-bit stubs, old drivers, updater debris
-      C. ProgramData   — Dead hardware-driver configs, stale vendor caches
-      D. Windows       — Temp, Logs, SoftwareDistribution, winsxs\Backup, PatchCache, ETL logs
+      A. User Profile  - C:\Users\<you>\  dot-folders / dead AI IDE stubs
+      B. Program Files - PF & PF(x86) redundant 32-bit stubs, old drivers, updater debris
+      C. ProgramData   - Dead hardware-driver configs, stale vendor caches
+      D. Windows       - Temp, Logs, SoftwareDistribution, winsxs\Backup, PatchCache, ETL logs
 
     For every item this script will:
       1. Take ownership + grant Everyone:Full (breaks TrustedInstaller / SYSTEM locks)
@@ -25,7 +25,7 @@
       - Every deletion is measured and logged
 
 .PARAMETER WhatIf
-    Dry-run — shows what WOULD be deleted, removes nothing.
+    Dry-run - shows what WOULD be deleted, removes nothing.
 
 .PARAMETER SkipWindows
     Skip the Windows junk section.
@@ -217,7 +217,7 @@ function Remove-LockedFiles {
 }
 
 # ---------------------------------------------------------------------------
-# A.  USER PROFILE — Dead AI IDE stubs & empty dot-folders
+# A.  USER PROFILE - Dead AI IDE stubs & empty dot-folders
 # ---------------------------------------------------------------------------
 if (-not $SkipUserProfile) {
     Write-Step '=== A. USER PROFILE  Dead AI IDE stubs / empty dot-folders ==='
@@ -225,7 +225,7 @@ if (-not $SkipUserProfile) {
     $prof = $env:USERPROFILE
 
     # Confirmed dead / empty / orphaned dot-folders
-    # (Kimi, Rust/Go, Java kept — user confirmed in session)
+    # (Kimi, Rust/Go, Java kept - user confirmed in session)
     $profileTargets = @(
         # Zero-size / empty stubs
         @{ Path = "$prof\.icube-remote-ssh";  Label = 'Profile\.icube-remote-ssh (empty stub)'  },
@@ -247,7 +247,7 @@ if (-not $SkipUserProfile) {
 }
 
 # ---------------------------------------------------------------------------
-# B.  PROGRAM FILES — Redundant 32-bit stubs, dead drivers, updater debris
+# B.  PROGRAM FILES - Redundant 32-bit stubs, dead drivers, updater debris
 # ---------------------------------------------------------------------------
 if (-not $SkipProgramFiles) {
     Write-Step '=== B. PROGRAM FILES  Redundant 32-bit stubs & dead drivers ==='
@@ -289,7 +289,7 @@ if (-not $SkipProgramFiles) {
 }
 
 # ---------------------------------------------------------------------------
-# C.  PROGRAMDATA — Dead hardware configs & stale vendor caches
+# C.  PROGRAMDATA - Dead hardware configs & stale vendor caches
 # ---------------------------------------------------------------------------
 if (-not $SkipProgramData) {
     Write-Step '=== C. PROGRAMDATA  Dead hardware configs & vendor caches ==='
@@ -320,7 +320,7 @@ if (-not $SkipProgramData) {
 }
 
 # ---------------------------------------------------------------------------
-# D.  WINDOWS — Temp, logs, caches, update leftovers
+# D.  WINDOWS - Temp, logs, caches, update leftovers
 # ---------------------------------------------------------------------------
 if (-not $SkipWindows) {
     Write-Step '=== D. WINDOWS  Temp / Logs / Update cache / Backup components ==='
@@ -425,7 +425,7 @@ try {
     if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
     $header = @(
         '=' * 60,
-        "  Master PC Cleanup Run — $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')",
+        "  Master PC Cleanup Run - $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')",
         '=' * 60
     )
     $footer = @(

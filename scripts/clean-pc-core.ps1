@@ -1,4 +1,4 @@
-# My Clean PC - shared cleaning core (single source of truth)
+﻿# My Clean PC - shared cleaning core (single source of truth)
 # Dot-source from my-clean-pc.ps1, cleanup_task.ps1, etc.
 # PASSWORDS (Login Data, key4.db, logins.json) are NEVER touched.
 # Autofill / saved form-fill data WILL be deleted (user authorised).
@@ -21,7 +21,7 @@ $PSDefaultParameterValues["*:WhatIf"]  = $false
 
 # Paths NEVER deleted: passwords, Downloads, self-install folder, Quick Access / Explorer shell state.
 # Web Data (Chrome autofill), formhistory.sqlite (Firefox autofill), and Autofill folder are NOT
-# protected here — user has authorised deleting all saved form fills. Only passwords are kept.
+# protected here - user has authorised deleting all saved form fills. Only passwords are kept.
 $script:SkipPathFragments = @(
     "\Login Data", "\Login Data For Account", "\key4.db", "\logins.json", "\logins-backup.json",
     "\Downloads", "\Downloads\", "Downloads\", "Downloads", "\MyCleanPC\",
@@ -179,7 +179,10 @@ $script:AiCacheDirNames = @(
     'DawnCache', 'DawnWebGPUCache', 'DawnGraphiteCache', 'blob_storage',
     'CachedExtensionVSIXs', 'CachedExtensions', 'logs', 'Crashpad', 'crashpad',
     'Service Worker', 'ShaderCache', 'GrShaderCache', 'Shared Dictionary',
-    'GraphiteDawnCache'
+    'GraphiteDawnCache',
+    'SharedClientCache', 'CachedProfilesData', 'Partitions', 'Session Storage',
+    'Network', 'aicoding-arms-rum', 'rum-electron-store',
+    'CrashFeedback', 'CachedConfigurations'
 )
 
 # Do not walk into settings/chat trees while hunting cache folders.
@@ -262,7 +265,7 @@ function Get-AiCacheTargetPaths {
 }
 
 function Get-AllUserAppDataRoots {
-    # PERF-FIX #13: Cache result — C:\Users enumeration is called 3+ times per run.
+    # PERF-FIX #13: Cache result - C:\Users enumeration is called 3+ times per run.
     # Store in $script: variable; reset only at script load (safe for single-run lifetime).
     if ($null -ne $script:CachedUserAppDataRoots) { return $script:CachedUserAppDataRoots }
 
@@ -398,7 +401,7 @@ function Get-CleanupEstimate {
         AddHit $full "$leaf cache"
     }
 
-    # Common browser caches (Chromium-family) — profile Cache dirs only, no full recurse
+    # Common browser caches (Chromium-family) - profile Cache dirs only, no full recurse
     foreach ($root in @(Find-ChromiumBrowserRoots)) {
         if (-not $root -or -not (Test-UsableDirectory $root)) { continue }
         $appName = Get-BrowserLabelFromPath $root
@@ -499,7 +502,7 @@ function Test-SkipCleanPath {
 
     # Password database absolute guard (Chromium + Firefox)
     # ONLY password files are protected. Web Data (autofill) and formhistory.sqlite (autofill)
-    # are intentionally NOT in this list — user authorised deleting all saved form fills.
+    # are intentionally NOT in this list - user authorised deleting all saved form fills.
     $pwNames = @(
         'Login Data', 'Login Data For Account',
         'key3.db', 'key4.db', 'logins.json', 'logins-backup.json', 'signons.sqlite'
@@ -771,7 +774,7 @@ function Clear-DirectoryViaRobocopy {
         }
         $before = @(Get-ChildItem $TargetPath -Force -ErrorAction SilentlyContinue).Count
         # Robocopy /MIR from empty = wipe contents. Locked files are skipped (exit 0-8).
-        # Do NOT MoveFileEx every leftover file — that made browser/AI cache passes take 10-30 min each.
+        # Do NOT MoveFileEx every leftover file - that made browser/AI cache passes take 10-30 min each.
         $null = & robocopy.exe $emptyDir $TargetPath /mir /r:0 /w:0 /mt:8 /nfl /ndl /njh /njs /nc /ns /np 2>&1
         $script:LastRobocopyExit = $LASTEXITCODE
         $after = @(Get-ChildItem $TargetPath -Force -ErrorAction SilentlyContinue).Count
@@ -893,7 +896,7 @@ function Get-MainProcessExecutable {
     param([string]$ProcessName)
     if (-not $ProcessName) { return $null }
     $leaf = $ProcessName.Trim() -replace '\.exe$', ''
-    # PERF-FIX: Use Get-Process .Path directly — avoids a WMI Get-CimInstance round-trip
+    # PERF-FIX: Use Get-Process .Path directly - avoids a WMI Get-CimInstance round-trip
     # (each CimInstance call costs 50-200ms; called for every AI process + browser process name)
     foreach ($p in @(Get-Process -Name $leaf -ErrorAction SilentlyContinue)) {
         if ($p.Path -and (Test-Path -LiteralPath $p.Path)) { return $p.Path }
@@ -1074,7 +1077,7 @@ function Show-MyCleanPCNotice {
         [Parameter(Mandatory)][string]$Body,
         [scriptblock]$Log = { param([string]$Message) }
     )
-    & $Log "  [Notice] $Title — $Body"
+    & $Log "  [Notice] $Title - $Body"
     if ($env:MYCLEANPC_NO_TOAST -eq '1') { return }
     if (Show-MyCleanPCToast -Title $Title -Body $Body) { return }
     [void](Show-MyCleanPCBalloon -Title $Title -Body $Body)
@@ -1082,7 +1085,7 @@ function Show-MyCleanPCNotice {
 
 function Close-AiToolProcesses {
     param([scriptblock]$Log = { param($m) })
-    # Unlock AI caches. Do not stop Cursor/Code — this cleaner often runs from Cursor.
+    # Unlock AI caches. Do not stop Cursor/Code - this cleaner often runs from Cursor.
     $aiProcesses = @(
         "Kiro", "kiro", "Windsurf", "Trae", "trae", "TRAE SOLO", "Trae Solo", "trae solo", "trae-solo", "Solo", "solo", "Antigravity", "Qoder", "warp",
         "Devin", "Genspark", "ChatGPT", "Claude"
@@ -1138,7 +1141,7 @@ function Close-NamedProcesses {
     }
     if ($toKill.Count -eq 0) { return }
 
-    # Batch stop — one pass instead of 4 rounds
+    # Batch stop - one pass instead of 4 rounds
     foreach ($procName in $toKill) {
         try { Stop-Process -Name $procName -Force -ErrorAction SilentlyContinue } catch {}
         try { & taskkill.exe /F /IM "$procName.exe" /T 2>$null | Out-Null } catch {}
@@ -1220,7 +1223,7 @@ function Clear-SafeTempTree {
     # Stage 1: del /f/s/q clears everything unlocked in one cmd.exe pass (fastest).
     #          Subdirs with remaining files are handled by robocopy /MIR as a safety net.
     # Stage 2: MoveFileEx DELAY_UNTIL_REBOOT on individual leftover items ONLY.
-    #          We NEVER register the root folder itself — only its surviving children.
+    #          We NEVER register the root folder itself - only its surviving children.
     #
     # Stages 2 and 3 from the old code (item-by-item rd/del then robocopy sweep)
     # were nearly always no-ops because Stage 1 had already cleared everything unlocked.
@@ -1234,7 +1237,7 @@ function Clear-SafeTempTree {
 
     $before = @(Get-ChildItem -LiteralPath $root -Force -ErrorAction SilentlyContinue).Count
 
-    # ---- Stage 1: mass delete — del /f/s/q + robocopy /MIR safety net ----
+    # ---- Stage 1: mass delete - del /f/s/q + robocopy /MIR safety net ----
     # Takes ownership first to break permission locks, then bulk-deletes.
     Grant-FullAccess -LiteralPath $root
     $null = Invoke-CmdSilentSkip -CmdArgs "del /f /s /q /a `"$root\*`""
@@ -1251,7 +1254,7 @@ function Clear-SafeTempTree {
     Clear-DirectoryViaRobocopy $root | Out-Null
 
     # ---- Stage 2: register genuinely-locked remnants for next-boot delete --
-    # NEVER register the root itself — only its surviving children.
+    # NEVER register the root itself - only its surviving children.
     foreach ($item in @(Get-ChildItem -LiteralPath $root -Force -ErrorAction SilentlyContinue)) {
         if (Test-SkipCleanPath $item.FullName) { continue }
         Register-DeleteOnReboot -LiteralPath $item.FullName
@@ -1874,7 +1877,7 @@ function Find-ChromiumBrowserRoots {
     $script:CachedBrowserLaunchCommands = $null
 
     # Known install locations: if the profile folder exists, clean it.
-    # Do not require Local State — Opera/Firefox-adjacent twins and
+    # Do not require Local State - Opera/Firefox-adjacent twins and
     # half-initialized Chrome profiles would otherwise be skipped forever.
     foreach ($root in @(Get-KnownChromiumUserDataRoots)) {
         Add-ChromiumRootIfPresent $found $seen $root
@@ -2143,18 +2146,8 @@ function Clear-ChromiumBrowserCache {
         foreach ($f in $script:ChromiumCleanFiles) {
             Remove-SafePathWithRetry -LiteralPath (Join-Path $profile $f) | Out-Null
         }
-        foreach ($extra in @(Get-ChildItem -LiteralPath $profile -File -Force -ErrorAction SilentlyContinue)) {
-            if ($extra.Name -like 'History-*' -or $extra.Name -like 'Archived History*' -or $extra.Name -like 'Favicons-*') {
-                Remove-SafePathWithRetry -LiteralPath $extra.FullName | Out-Null
-            }
-        }
-        $networkCookies = Join-Path $profile 'Network\Cookies'
-        if (Test-Path -LiteralPath $networkCookies) {
-            Remove-SafePathWithRetry -LiteralPath $networkCookies | Out-Null
-            Remove-SafePathWithRetry -LiteralPath ($networkCookies + '-journal') | Out-Null
-        }
-        # Login Data intentionally SKIPPED (passwords safe).
-        # Web Data (autofill) IS deleted above — user authorised wiping saved form fills.
+        # Login Data, Cookies, History, Web Data, and Bookmarks are intentionally
+        # SKIPPED - passwords, sessions, history, autofill, and bookmarks stay safe.
     }
 }
 
@@ -2188,9 +2181,9 @@ function Clear-GeckoBrowserProfiles {
         foreach ($f in $script:GeckoCleanFiles) {
             Remove-SafePathWithRetry -LiteralPath (Join-Path $p $f) | Out-Null
         }
-        # key4.db, logins.json intentionally SKIPPED — passwords are never touched.
-        # formhistory.sqlite IS deleted above — user authorised wiping Firefox saved form fills.
-        # places.sqlite intentionally SKIPPED — protects bookmarks and browsing history DB.
+        # key4.db, logins.json intentionally SKIPPED - passwords are never touched.
+        # formhistory.sqlite IS deleted above - user authorised wiping Firefox saved form fills.
+        # places.sqlite intentionally SKIPPED - protects bookmarks and browsing history DB.
     }
 }
 
@@ -2322,7 +2315,7 @@ function Invoke-CleanMgrSilent {
     & $Log "  [Disk Cleanup] running CleanMgr on $targetDrive asynchronously (non-blocking)."
     try {
         # PERF-FIX #10: Run CleanMgr fire-and-forget instead of WaitForExit(1800000).
-        # CleanMgr was previously a hard 30-minute synchronous block — the single
+        # CleanMgr was previously a hard 30-minute synchronous block - the single
         # biggest elapsed-time bottleneck. It cleans files already handled earlier
         # (INetCache, Temp), so letting it run in the background costs nothing.
         Start-Process -FilePath $cleanMgr `

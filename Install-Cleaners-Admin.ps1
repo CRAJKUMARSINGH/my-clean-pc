@@ -13,12 +13,17 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-# Self-elevate if not running as Administrator
+# Self-elevate only when the selected install includes the weekly admin cleaner.
+# 7Min/24Min tasks clean only user caches and must not require elevation.
+$requiresAdmin = ($Task -eq "Both" -or $Task -eq "Weekly")
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]"Administrator")
-if (-not $isAdmin) {
+if (-not $isAdmin -and $requiresAdmin) {
     Write-Host "Requesting Administrator privileges to install Windows Scheduled Tasks..." -ForegroundColor Yellow
     Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Task $Task" -Verb RunAs -Wait
     exit
+}
+if (-not $isAdmin) {
+    Write-Host "Installing user-level cleaner tasks (no admin required)..." -ForegroundColor Cyan
 }
 
 $InstallDir = "$env:LOCALAPPDATA\MyCleanPC"
@@ -44,6 +49,13 @@ if (Test-Path (Join-Path $ScriptsDir "create-startup-guard-task.ps1")) {
     Copy-Item -Force (Join-Path $ScriptsDir "create-startup-guard-task.ps1") (Join-Path $InstallDir "create-startup-guard-task.ps1")
 }
 
+# Create task principals before registering any tasks.
+# Frequent cache cleaning only needs the interactive user token; requiring
+# HighestAvailable makes Task Scheduler reject launches with 0x800710E0.
+$currentUser = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+$userPrincipal = New-ScheduledTaskPrincipal -UserId $currentUser -LogonType Interactive -RunLevel Limited
+$adminPrincipal = New-ScheduledTaskPrincipal -UserId $currentUser -LogonType Interactive -RunLevel Highest
+
 # Register session-log 12-minute update task
 $sessionLogScript = Join-Path $RepoRoot ".kiro\hooks\update-session-log.ps1"
 if (Test-Path $sessionLogScript) {
@@ -61,16 +73,12 @@ if (Test-Path $sessionLogScript) {
     Unregister-ScheduledTask -TaskName $slTaskName -Confirm:$false -ErrorAction SilentlyContinue
     try {
         Register-ScheduledTask -TaskName $slTaskName -Action $slAction -Trigger $slTrigger `
-            -Settings $slSettings -Principal $principal -Force | Out-Null
+            -Settings $slSettings -Principal $userPrincipal -Force | Out-Null
         Write-Host "  MyCleanPC-SessionLog-12Min registered (updates creat.md + README.md every 12 min)." -ForegroundColor Green
     } catch {
         Write-Host "  Warning: Could not register session log task: $_" -ForegroundColor Yellow
     }
 }
-# Create Interactive user principal for background task execution so user %LOCALAPPDATA% and browser caches are accessed
-$currentUser = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
-$principal = New-ScheduledTaskPrincipal -UserId $currentUser -LogonType Interactive -RunLevel Highest
-
 $install7Min   = ($Task -eq "Both" -or $Task -eq "7Min")
 $install24Min  = ($Task -eq "24Min")
 $installWeekly = ($Task -eq "Both" -or $Task -eq "Weekly")
@@ -87,13 +95,13 @@ if ($install7Min) {
 
     Unregister-ScheduledTask -TaskName $Task1Name -Confirm:$false -ErrorAction SilentlyContinue
     try {
-        Register-ScheduledTask -TaskName $Task1Name -Action $Action1 -Trigger $Trigger1 -Settings $Settings1 -Principal $principal -Force | Out-Null
+        Register-ScheduledTask -TaskName $Task1Name -Action $Action1 -Trigger $Trigger1 -Settings $Settings1 -Principal $userPrincipal -Force | Out-Null
         Write-Host "  MyCleanPC-7Min registered cleanly via PowerShell API (User: $currentUser)." -ForegroundColor Green
     } catch {
         Write-Host "  Retrying MyCleanPC-7Min via schtasks.exe..." -ForegroundColor Yellow
         $tr1 = "powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$Task1Script`""
         $startAtStr = (Get-Date).AddMinutes(1).ToString('HH:mm')
-        & schtasks.exe /Create /TN $Task1Name /TR $tr1 /SC ONCE /ST $startAtStr /RI 7 /DU 9999:00 /RU $currentUser /RL HIGHEST /F | Out-Null
+        & schtasks.exe /Create /TN $Task1Name /TR $tr1 /SC ONCE /ST $startAtStr /RI 7 /DU 9999:00 /RU $currentUser /RL LIMITED /F | Out-Null
     }
 }
 
@@ -109,7 +117,7 @@ if ($install24Min) {
 
     Unregister-ScheduledTask -TaskName $Task1Name -Confirm:$false -ErrorAction SilentlyContinue
     try {
-        Register-ScheduledTask -TaskName $Task1Name -Action $Action1 -Trigger $Trigger1 -Settings $Settings1 -Principal $principal -Force | Out-Null
+        Register-ScheduledTask -TaskName $Task1Name -Action $Action1 -Trigger $Trigger1 -Settings $Settings1 -Principal $userPrincipal -Force | Out-Null
         Write-Host "  MyCleanPC-24Min registered cleanly via PowerShell API (User: $currentUser)." -ForegroundColor Green
     } catch {
         Write-Host "  Retrying MyCleanPC-24Min via schtasks.exe..." -ForegroundColor Yellow
@@ -130,7 +138,7 @@ if ($installWeekly) {
 
     Unregister-ScheduledTask -TaskName $Task2Name -Confirm:$false -ErrorAction SilentlyContinue
     try {
-        Register-ScheduledTask -TaskName $Task2Name -Action $Action2 -Trigger $Trigger2 -Settings $Settings2 -Principal $principal -Force | Out-Null
+        Register-ScheduledTask -TaskName $Task2Name -Action $Action2 -Trigger $Trigger2 -Settings $Settings2 -Principal $adminPrincipal -Force | Out-Null
         Write-Host "  MyCleanPC-Weekly registered cleanly via PowerShell API (User: $currentUser)." -ForegroundColor Green
     } catch {
         Write-Host "  Retrying MyCleanPC-Weekly via schtasks.exe..." -ForegroundColor Yellow

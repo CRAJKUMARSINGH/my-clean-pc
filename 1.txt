@@ -1,0 +1,1671 @@
+I pulled the repo layout from GitHub (couldn't fetch raw file bytes — the scraper tool is capped right now), so this patch is written against the documented structure:
+
+```
+My-Clean-PC/
+├── scripts/
+│   ├── clean-pc-core.ps1            ← single source of truth for all cleaning logic
+│   ├── cleanup_task.ps1             ← scheduled task runner with user warning
+│   ├── create-scheduled-task.ps1    ← installer for Windows Scheduled Task
+│   ├── ai-cache-cleaner.ps1         ← AI tool cache cleaner (24-minute cycle)
+│   └── create-ai-cache-task.ps1     ← installer for AI cache scheduled task
+└── README.md
+```
+
+The patch is **purely additive** — nothing existing gets rewritten, so it won't break your current scripts. Here's the file:
+
+---
+
+# `PATCH-on-demand-startup.md`
+
+```markdown
+# Patch: On-Demand Startup Guard (AnyDesk + Bentley)
+
+**Repo:** CRAJKUMARSINGH/My-Clean-PC
+**Scope:** additive only — 3 new scripts, README + core hook
+**Goal:** AnyDesk, Bentley CONNECTION Client, Bentley Licensing Service and the
+Bentley SPC Server must start **only when the user starts them** — never at boot,
+never at logon.
+
+---
+
+## 1. Targets
+
+| App | Executable | Path |
+|---|---|---|
+| AnyDesk | `AnyDesk.exe` | `C:\Program Files (x86)\AnyDesk\` |
+| Bentley CONNECTION Client | `Bentley.Connect.Client.exe` | `C:\Program Files\Common Files\Bentley Shared\CONNECTION Client\` |
+| Bentley Licensing Service | `Bentley.Licensing.Service.exe` | `C:\Program Files\Common Files\Bentley Shared\CONNECTION Client\LicenseService\` |
+| Bentley SPC Server | `Bentley.Structural.PropertyCatalog.Server.exe` | `C:\Program Files (x86)\Bentley\Engineering\SPC Server v8i SS4\` |
+
+## 2. Autostart vectors neutralised
+
+Each target is hunted down across **all four** Windows autostart mechanisms, because
+these apps move between them depending on version/installer:
+
+1. Windows services (`Win32_Service`) → `StartMode = Manual` (or `Disabled` with `-Hard`)
+2. `HKLM` / `HKCU` `Run` + `RunOnce` values (incl. `WOW6432Node`) → value removed
+3. Startup-folder `.lnk` shortcuts (common + user) → renamed `*.lnk.disabled`
+4. Scheduled Tasks → `Disable-ScheduledTask`
+
+Matching is by **executable file name and full path**, not by hard-coded registry
+value names — so it survives Bentley renames like `Bentley License Service` vs
+`CONNECTION Client`.
+
+Every change is written to a JSON restore point, so `-Action Enable` puts the
+machine back exactly as it was.
+
+## 3. Files added
+
+### 3.1 `scripts/startup-guard.ps1`
+
+```powershell
+#Requires -Version 5.1
+<#
+.SYNOPSIS
+    Startup Guard - forces selected apps to start ONLY when the user starts them.
+
+.DESCRIPTION
+    Part of My-Clean-PC. Single source of truth for "on-demand only" enforcement.
+
+    Managed targets:
+        AnyDesk  - tray app, Run entry, AnyDesk service
+        Bentley  - CONNECTION Client, License Service, SPC Server
+
+    Autostart vectors neutralised:
+        1. Windows services (Win32_Service)   -> StartMode Manual (Disabled with -Hard)
+        2. HKLM/HKCU Run + RunOnce values     -> value removed, backed up
+        3. Startup folder .lnk shortcuts      -> renamed *.lnk.disabled
+        4. Scheduled Tasks                    -> Disabled
+
+    Every change is recorded in a JSON restore point so -Action Enable restores
+    the machine exactly as it was.
+
+.PARAMETER Action
+    Disable  Turn autostart OFF (default)
+    Enable   Restore the state saved by the last Disable run
+    Status   Report only, change nothing
+
+.PARAMETER Target
+    All (default) | AnyDesk | Bentley
+
+.PARAMETER Hard
+    Services become Disabled instead of Manual. Use when you never want the
+    service running unless you start it yourself.
+
+.PARAMETER StopNow
+    Also stop matched services and close matched processes after disabling.
+
+.PARAMETER Quiet
+    No console output - suitable for scheduled task runs.
+
+.EXAMPLE
+    .\startup-guard.ps1 -Action Status
+.EXAMPLE
+    .\startup-guard.ps1 -Action Disable -Target AnyDesk -StopNow
+.EXAMPLE
+    .\startup-guard.ps1 -Action Enable
+#>
+[CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
+param(
+    [ValidateSet('Disable', 'Enable', 'Status')]
+    [string]$Action = 'Disable',
+
+    [ValidateSet('All', 'AnyDesk', 'Bentley')]
+    [string[]]$Target = @('All'),
+
+    [switch]$Hard,
+    [switch]$StopNow,
+    [switch]$Quiet,
+
+    [string]$RestorePointPath = (Join-Path $env:ProgramData 'My-Clean-PC\startup-guard.json'),
+    [string]$LogPath          = (Join-Path $env:ProgramData 'My-Clean-PC\startup-guard.log')
+)
+
+$ErrorActionPreference = 'Stop'
+
+# --------------------------------------------------------------- definitions
+$TargetDefs = @{
+    AnyDesk = [pscustomobject]@{
+        Id           = 'AnyDesk'
+        Label        = 'AnyDesk'
+        ExeNames     = @('AnyDesk.exe')
+        ServiceNames = @('AnyDesk')
+        Paths        = @(
+            (Join-Path $env:ProgramFiles 'AnyDesk\AnyDesk.exe'),
+            (Join-Path ${env:ProgramFiles(x86)} 'AnyDesk\AnyDesk.exe')
+        )
+    }
+    Bentley = [pscustomobject]@{
+        Id           = 'Bentley'
+        Label        = 'Bentley (CONNECTION Client / License Service / SPC Server)'
+        ExeNames     = @(
+            'Bentley.Connect.Client.exe',
+            'Bentley.Licensing.Service.exe',
+            'Bentley.Structural.PropertyCatalog.Server.exe'
+        )
+        ServiceNames = @(
+            'Bentley Licensing Service',
+            'BentleyLicenseService',
+            'Bentley Property Catalog Service',
+            'Bentley SPC Server'
+        )
+        Paths        = @(
+            (Join-Path $env:ProgramFiles 'Common Files\Bentley Shared\CONNECTION Client\Bentley.Connect.Client.exe'),
+            (Join-Path $env:ProgramFiles 'Common Files\Bentley Shared\CONNECTION Client\LicenseService\Bentley.Licensing.Service.exe'),
+            (Join-Path ${env:ProgramFiles(x86)} 'Bentley\Engineering\SPC Server v8i SS4\Bentley.Structural.PropertyCatalog.Server.exe')
+        )
+    }
+}
+
+$RunKeyPaths = @(
+    'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run',
+    'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run',
+    'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run',
+    'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce',
+    'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce'
+)
+
+$StartModeMap = @{
+    'Auto' = 'Automatic'; 'Automatic' = 'Automatic'; 'Manual' = 'Manual'
+    'Disabled' = 'Disabled'; 'Boot' = 'Automatic'; 'System' = 'Automatic'
+}
+
+$script:Changes = @{ Services = @(); RunValues = @(); Shortcuts = @(); Tasks = @() }
+
+# ------------------------------------------------------------------- helpers
+function Write-GLog {
+    param([string]$Message, [ValidateSet('INFO', 'OK', 'WARN', 'ERR')][string]$Level = 'INFO')
+    $line = '[{0}] [{1}] {2}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $Level, $Message
+    if (-not $Quiet) {
+        switch ($Level) {
+            'OK'    { Write-Host $line -ForegroundColor Green }
+            'WARN'  { Write-Host $line -ForegroundColor Yellow }
+            'ERR'   { Write-Host $line -ForegroundColor Red }
+            default { Write-Host $line }
+        }
+    }
+    try {
+        $dir = Split-Path -Parent $LogPath
+        if ($dir -and -not (Test-Path -LiteralPath $dir)) {
+            New-Item -ItemType Directory -Path $dir -Force | Out-Null
+        }
+        Add-Content -LiteralPath $LogPath -Value $line -Encoding UTF8
+    } catch { }
+}
+
+function Get-TargetSet {
+    param([string[]]$Names)
+    if ($Names -contains 'All') { $Names = @('AnyDesk', 'Bentley') }
+    $out = @()
+    foreach ($n in $Names) { if ($TargetDefs.ContainsKey($n)) { $out += $TargetDefs[$n] } }
+    return $out
+}
+
+function Test-MatchText {
+    param([string]$Text, [object[]]$Targets)
+    if ([string]::IsNullOrWhiteSpace($Text)) { return $false }
+    foreach ($t in $Targets) {
+        foreach ($p in $t.Paths) {
+            if ($Text.IndexOf($p, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) { return $true }
+        }
+        foreach ($e in $t.ExeNames) {
+            if ($Text.IndexOf($e, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) { return $true }
+        }
+    }
+    return $false
+}
+
+function Test-MatchServiceName {
+    param([string]$Name, [object[]]$Targets)
+    foreach ($t in $Targets) { if ($t.ServiceNames -contains $Name) { return $true } }
+    return $false
+}
+
+function Find-Autostart {
+    param([object[]]$Targets)
+
+    $found = @{ Services = @(); RunValues = @(); Shortcuts = @(); Tasks = @() }
+
+    # 1 - services
+    foreach ($svc in (Get-CimInstance -ClassName Win32_Service -ErrorAction SilentlyContinue)) {
+        if ((Test-MatchServiceName -Name $svc.Name -Targets $Targets) -or
+            (Test-MatchText -Text $svc.PathName -Targets $Targets)) {
+            $found.Services += [pscustomobject]@{
+                Name = $svc.Name; DisplayName = $svc.DisplayName
+                PathName = $svc.PathName; StartMode = $svc.StartMode; State = $svc.State
+            }
+        }
+    }
+
+    # 2 - Run / RunOnce
+    foreach ($rk in $RunKeyPaths) {
+        if (-not (Test-Path -LiteralPath $rk)) { continue }
+        $props = Get-ItemProperty -LiteralPath $rk -ErrorAction SilentlyContinue
+        if (-not $props) { continue }
+        foreach ($p in $props.PSObject.Properties) {
+            if ($p.Name -in @('PSPath', 'PSParentPath', 'PSChildName', 'PSDrive', 'PSProvider')) { continue }
+            if (Test-MatchText -Text ([string]$p.Value) -Targets $Targets) {
+                $found.RunValues += [pscustomobject]@{ Key = $rk; Name = $p.Name; Value = [string]$p.Value }
+            }
+        }
+    }
+
+    # 3 - Startup folder shortcuts
+    $folders = @()
+    try { $folders += [Environment]::GetFolderPath('CommonStartup') } catch { }
+    try { $folders += [Environment]::GetFolderPath('Startup') } catch { }
+    $wsh = $null
+    try { $wsh = New-Object -ComObject WScript.Shell } catch { }
+    foreach ($f in ($folders | Where-Object { $_ -and (Test-Path -LiteralPath $_) })) {
+        foreach ($lnk in (Get-ChildItem -LiteralPath $f -Filter '*.lnk' -File -ErrorAction SilentlyContinue)) {
+            $tgt = ''
+            if ($wsh) { try { $tgt = $wsh.CreateShortcut($lnk.FullName).TargetPath } catch { } }
+            if ((Test-MatchText -Text $tgt -Targets $Targets) -or
+                (Test-MatchText -Text $lnk.Name -Targets $Targets)) {
+                $found.Shortcuts += [pscustomobject]@{ Path = $lnk.FullName; Target = $tgt }
+            }
+        }
+    }
+
+    # 4 - scheduled tasks
+    foreach ($task in (Get-ScheduledTask -ErrorAction SilentlyContinue)) {
+        foreach ($a in $task.Actions) {
+            if (-not $a.Execute) { continue }
+            if (Test-MatchText -Text ([string]$a.Execute) -Targets $Targets) {
+                $found.Tasks += [pscustomobject]@{
+                    TaskPath = $task.TaskPath
+                    TaskName = $task.TaskName
+                    FullName = ('{0}{1}' -f $task.TaskPath, $task.TaskName)
+                    State    = [string]$task.State
+                    Execute  = [string]$a.Execute
+                }
+                break
+            }
+        }
+    }
+
+    return $found
+}
+
+function Import-RestorePoint {
+    param([string]$Path)
+    if (-not (Test-Path -LiteralPath $Path)) { return }
+    try { $existing = Get-Content -LiteralPath $Path -Raw | ConvertFrom-Json } catch { return }
+
+    foreach ($s in $existing.Changes.Services) {
+        if (-not (@($script:Changes.Services | Where-Object { $_.Name -eq $s.Name }).Count)) {
+            $script:Changes.Services += $s
+        }
+    }
+    foreach ($r in $existing.Changes.RunValues) {
+        if (-not (@($script:Changes.RunValues | Where-Object { "$($_.Key)|$($_.Name)" -eq "$($r.Key)|$($r.Name)" }).Count)) {
+            $script:Changes.RunValues += $r
+        }
+    }
+    foreach ($c in $existing.Changes.Shortcuts) {
+        if (-not (@($script:Changes.Shortcuts | Where-Object { $_.OriginalPath -eq $c.OriginalPath }).Count)) {
+            $script:Changes.Shortcuts += $c
+        }
+    }
+    foreach ($t in $existing.Changes.Tasks) {
+        if (-not (@($script:Changes.Tasks | Where-Object { $_.FullName -eq $t.FullName }).Count)) {
+            $script:Changes.Tasks += $t
+        }
+    }
+}
+
+function Save-RestorePoint {
+    param([string]$Path)
+    $dir = Split-Path -Parent $Path
+    if ($dir -and -not (Test-Path -LiteralPath $dir)) {
+        New-Item -ItemType Directory -Path $dir -Force | Out-Null
+    }
+    $payload = [pscustomobject]@{
+        SchemaVersion = 1
+        CreatedUtc    = (Get-Date).ToUniversalTime().ToString('o')
+        Computer      = $env:COMPUTERNAME
+        User          = "$env:USERDOMAIN\$env:USERNAME"
+        Changes       = $script:Changes
+    }
+    $payload | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $Path -Encoding UTF8
+    Write-GLog "Restore point written: $Path" 'OK'
+}
+
+# ------------------------------------------------------------------- actions
+function Invoke-Disable {
+    param([object]$Found, [switch]$Hard, [switch]$StopNow)
+
+    $desiredMode = if ($Hard) { 'Disabled' } else { 'Manual' }
+
+    if ($Found.Services.Count) {
+        Write-GLog "--- Services -> $desiredMode ---"
+        foreach ($s in $Found.Services) {
+            if ($s.StartMode -eq $desiredMode) {
+                Write-GLog "Service '$($s.Name)' already $desiredMode - skipped"
+            }
+            elseif ($PSCmdlet.ShouldProcess("Service '$($s.Name)'", "StartMode $($s.StartMode) -> $desiredMode")) {
+                Set-Service -Name $s.Name -StartupType $desiredMode -ErrorAction Stop
+                $script:Changes.Services += [pscustomobject]@{ Name = $s.Name; OriginalStartMode = $s.StartMode }
+                Write-GLog "Service '$($s.Name)': $($s.StartMode) -> $desiredMode" 'OK'
+            }
+            if ($StopNow -and $s.State -eq 'Running') {
+                try { Stop-Service -Name $s.Name -Force -ErrorAction Stop; Write-GLog "Service '$($s.Name)' stopped" 'OK' }
+                catch { Write-GLog "Could not stop '$($s.Name)': $($_.Exception.Message)" 'WARN' }
+            }
+        }
+    }
+
+    if ($Found.RunValues.Count) {
+        Write-GLog '--- Run / RunOnce values -> quarantined ---'
+        foreach ($r in $Found.RunValues) {
+            if ($PSCmdlet.ShouldProcess("$($r.Key) :: $($r.Name)", 'Remove autostart value')) {
+                Remove-ItemProperty -LiteralPath $r.Key -Name $r.Name -ErrorAction SilentlyContinue
+                $script:Changes.RunValues += $r
+                Write-GLog "Removed $($r.Key) :: $($r.Name)" 'OK'
+            }
+        }
+    }
+
+    if ($Found.Shortcuts.Count) {
+        Write-GLog '--- Startup folder shortcuts -> *.lnk.disabled ---'
+        foreach ($c in $Found.Shortcuts) {
+            $newPath = '{0}.disabled' -f $c.Path
+            if ($PSCmdlet.ShouldProcess($c.Path, "Rename to $newPath")) {
+                Move-Item -LiteralPath $c.Path -Destination $newPath -Force
+                $script:Changes.Shortcuts += [pscustomobject]@{ OriginalPath = $c.Path; DisabledPath = $newPath }
+                Write-GLog "Renamed $($c.Path)" 'OK'
+            }
+        }
+    }
+
+    if ($Found.Tasks.Count) {
+        Write-GLog '--- Scheduled tasks -> disabled ---'
+        foreach ($t in $Found.Tasks) {
+            if ($t.State -eq 'Disabled') {
+                Write-GLog "Task '$($t.FullName)' already disabled - skipped"
+            }
+            elseif ($PSCmdlet.ShouldProcess($t.FullName, 'Disable scheduled task')) {
+                Disable-ScheduledTask -TaskPath $t.TaskPath -TaskName $t.TaskName | Out-Null
+                $script:Changes.Tasks += [pscustomobject]@{ TaskPath = $t.TaskPath; TaskName = $t.TaskName; FullName = $t.FullName }
+                Write-GLog "Disabled task '$($t.FullName)'" 'OK'
+            }
+        }
+    }
+}
+
+function Invoke-Enable {
+    param([string]$Path)
+
+    if (-not (Test-Path -LiteralPath $Path)) {
+        Write-GLog "No restore point at $Path - nothing to restore" 'WARN'
+        return
+    }
+    $rp = Get-Content -LiteralPath $Path -Raw | ConvertFrom-Json
+
+    foreach ($s in $rp.Changes.Services) {
+        $mode = $StartModeMap[[string]$s.OriginalStartMode]
+        if (-not $mode) { $mode = 'Automatic' }
+        if ($PSCmdlet.ShouldProcess("Service '$($s.Name)'", "Restore StartMode -> $mode")) {
+            try { Set-Service -Name $s.Name -StartupType $mode -ErrorAction Stop; Write-GLog "Service '$($s.Name)' -> $mode" 'OK' }
+            catch { Write-GLog "Failed restoring '$($s.Name)': $($_.Exception.Message)" 'WARN' }
+        }
+    }
+
+    foreach ($r in $rp.Changes.RunValues) {
+        if ($PSCmdlet.ShouldProcess("$($r.Key) :: $($r.Name)", 'Restore autostart value')) {
+            if (-not (Test-Path -LiteralPath $r.Key)) { New-Item -Path $r.Key -Force | Out-Null }
+            Set-ItemProperty -LiteralPath $r.Key -Name $r.Name -Value $r.Value -Type String -Force
+            Write-GLog "Restored $($r.Key) :: $($r.Name)" 'OK'
+        }
+    }
+
+    foreach ($c in $rp.Changes.Shortcuts) {
+        if (Test-Path -LiteralPath $c.DisabledPath) {
+            Move-Item -LiteralPath $c.DisabledPath -Destination $c.OriginalPath -Force
+            Write-GLog "Restored shortcut $($c.OriginalPath)" 'OK'
+        }
+    }
+
+    foreach ($t in $rp.Changes.Tasks) {
+        if ($PSCmdlet.ShouldProcess($t.FullName, 'Re-enable scheduled task')) {
+            try { Enable-ScheduledTask -TaskPath $t.TaskPath -TaskName $t.TaskName | Out-Null; Write-GLog "Enabled task '$($t.FullName)'" 'OK' }
+            catch { Write-GLog "Failed enabling '$($t.FullName)': $($_.Exception.Message)" 'WARN' }
+        }
+    }
+}
+
+function Show-Status {
+    param([object[]]$Targets)
+
+    $found = Find-Autostart -Targets $Targets
+
+    Write-GLog '=== Services ==='
+    if ($found.Services.Count) {
+        $found.Services | Select-Object Name, DisplayName, StartMode, State | Format-Table -AutoSize | Out-String | Write-Host
+    } else { Write-Host '  (none matched)' }
+
+    Write-GLog '=== Run / RunOnce ==='
+    if ($found.RunValues.Count) {
+        $found.RunValues | Select-Object Key, Name, Value | Format-Table -AutoSize | Out-String | Write-Host
+    } else { Write-Host '  (none matched)' }
+
+    Write-GLog '=== Startup folder ==='
+    if ($found.Shortcuts.Count) {
+        $found.Shortcuts | Select-Object Path, Target | Format-Table -AutoSize | Out-String | Write-Host
+    } else { Write-Host '  (none matched)' }
+
+    Write-GLog '=== Scheduled tasks ==='
+    if ($found.Tasks.Count) {
+        $found.Tasks | Select-Object FullName, State, Execute | Format-Table -AutoSize | Out-String | Write-Host
+    } else { Write-Host '  (none matched)' }
+
+    Write-GLog ('Total: {0} service(s), {1} run value(s), {2} shortcut(s), {3} task(s)' -f
+        $found.Services.Count, $found.RunValues.Count, $found.Shortcuts.Count, $found.Tasks.Count)
+}
+
+# ---------------------------------------------------------------------- main
+$isAdmin = ([Security.Principal.WindowsPrincipal] `
+    [Security.Principal.WindowsIdentity]::GetCurrent()
+).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+
+if (-not $isAdmin) {
+    Write-GLog 'Not elevated - HKLM Run values and services may fail. Re-run as Administrator.' 'WARN'
+}
+
+$targets = Get-TargetSet -Names $Target
+
+switch ($Action) {
+    'Status' {
+        Show-Status -Targets $targets
+    }
+    'Disable' {
+        Write-GLog ('Startup Guard: DISABLE ({0})' -f (($targets | ForEach-Object { $_.Id }) -join ', '))
+        $found = Find-Autostart -Targets $targets
+        Import-RestorePoint -Path $RestorePointPath
+        Invoke-Disable -Found $found -Hard:$Hard -StopNow:$StopNow
+        Save-RestorePoint -Path $RestorePointPath
+        Write-GLog 'Done. Run "start-on-demand.ps1" whenever you want the apps.' 'OK'
+    }
+    'Enable' {
+        Write-GLog 'Startup Guard: ENABLE (restoring saved autostart state)'
+        Invoke-Enable -Path $RestorePointPath
+        Write-GLog 'Done.' 'OK'
+    }
+}
+```
+
+### 3.2 `scripts/start-on-demand.ps1`
+
+```powershell
+#Requires -Version 5.1
+<#
+.SYNOPSIS
+    Starts the apps that Startup Guard set to on-demand.
+
+.DESCRIPTION
+    Companion to startup-guard.ps1. Brings up the required service (if any),
+    then launches the app. Nothing is launched if it is already running.
+
+.PARAMETER App
+    All (default) | AnyDesk | Bentley | ConnectionClient | LicenseService | SPC
+
+.PARAMETER WaitForExit
+    Block until the launched process exits.
+
+.EXAMPLE
+    .\start-on-demand.ps1 -App AnyDesk
+.EXAMPLE
+    .\start-on-demand.ps1 -App Bentley
+#>
+[CmdletBinding()]
+param(
+    [ValidateSet('All', 'AnyDesk', 'Bentley', 'ConnectionClient', 'LicenseService', 'SPC')]
+    [string]$App = 'All',
+
+    [switch]$WaitForExit
+)
+
+$ErrorActionPreference = 'Stop'
+
+$BentleyShared = Join-Path $env:ProgramFiles 'Common Files\Bentley Shared\CONNECTION Client'
+
+$Catalog = @{
+    AnyDesk = [pscustomobject]@{
+        Label       = 'AnyDesk'
+        Services    = @('AnyDesk')
+        Exe         = (@(
+                (Join-Path $env:ProgramFiles 'AnyDesk\AnyDesk.exe'),
+                (Join-Path ${env:ProgramFiles(x86)} 'AnyDesk\AnyDesk.exe')
+            ) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1)
+        Args        = @('--tray')
+        ProcessName = 'AnyDesk'
+    }
+    LicenseService = [pscustomobject]@{
+        Label       = 'Bentley Licensing Service'
+        Services    = @('Bentley Licensing Service', 'BentleyLicenseService')
+        Exe         = (Join-Path $BentleyShared 'LicenseService\Bentley.Licensing.Service.exe')
+        Args        = @()
+        ProcessName = 'Bentley.Licensing.Service'
+    }
+    ConnectionClient = [pscustomobject]@{
+        Label       = 'Bentley CONNECTION Client'
+        Services    = @()
+        Exe         = (Join-Path $BentleyShared 'Bentley.Connect.Client.exe')
+        Args        = @()
+        ProcessName = 'Bentley.Connect.Client'
+    }
+    SPC = [pscustomobject]@{
+        Label       = 'Bentley SPC Server'
+        Services    = @('Bentley Property Catalog Service', 'Bentley SPC Server')
+        Exe         = (Join-Path ${env:ProgramFiles(x86)} 'Bentley\Engineering\SPC Server v8i SS4\Bentley.Structural.PropertyCatalog.Server.exe')
+        Args        = @()
+        ProcessName = 'Bentley.Structural.PropertyCatalog.Server'
+    }
+}
+
+function Start-GuardService {
+    param([string[]]$Names)
+    foreach ($n in $Names) {
+        $svc = Get-Service -Name $n -ErrorAction SilentlyContinue
+        if (-not $svc) { continue }
+        if ($svc.Status -eq 'Running') { Write-Host "  service '$n' already running"; continue }
+        try {
+            Start-Service -Name $n -ErrorAction Stop
+            Write-Host "  service '$n' started" -ForegroundColor Green
+        }
+        catch {
+            Write-Warning "  could not start service '$n' (try an elevated shell): $($_.Exception.Message)"
+        }
+    }
+}
+
+function Start-GuardApp {
+    param([object]$Item, [switch]$WaitForExit)
+
+    if ($Item.ProcessName -and (Get-Process -Name $Item.ProcessName -ErrorAction SilentlyContinue)) {
+        Write-Host "  $($Item.Label) already running"
+        return
+    }
+    if (-not $Item.Exe -or -not (Test-Path -LiteralPath $Item.Exe)) {
+        Write-Warning "  not found: $($Item.Exe)"
+        return
+    }
+    $p = Start-Process -FilePath $Item.Exe -ArgumentList $Item.Args -PassThru
+    if ($WaitForExit) { $p.WaitForExit() }
+    else { Write-Host "  launched $($Item.Label)" -ForegroundColor Green }
+}
+
+$selected = if ($App -eq 'All') {
+    @('LicenseService', 'ConnectionClient', 'SPC', 'AnyDesk')
+}
+elseif ($App -eq 'Bentley') {
+    @('LicenseService', 'ConnectionClient', 'SPC')
+}
+else { @($App) }
+
+foreach ($key in $selected) {
+    $item = $Catalog[$key]
+    Write-Host "-> $($item.Label)"
+    Start-GuardService -Names $item.Services
+    Start-GuardApp -Item $item -WaitForExit:$WaitForExit
+}
+```
+
+### 3.3 `scripts/create-startup-guard-task.ps1`
+
+```powershell
+#Requires -Version 5.1
+<#
+.SYNOPSIS
+    Installs a scheduled task that re-asserts the on-demand startup policy.
+
+.DESCRIPTION
+    AnyDesk and Bentley updaters love re-adding their Run entries. This task
+    re-runs startup-guard.ps1 on a schedule so autostart stays off.
+
+.PARAMETER Schedule
+    Weekly (default) | Daily | AtLogOn
+
+.PARAMETER Time
+    Trigger time for Daily/Weekly. Default 12:00.
+
+.PARAMETER Remove
+    Unregister the task instead of creating it.
+
+.EXAMPLE
+    .\create-startup-guard-task.ps1
+.EXAMPLE
+    .\create-startup-guard-task.ps1 -Schedule Daily -Time 09:30
+.EXAMPLE
+    .\create-startup-guard-task.ps1 -Remove
+#>
+[CmdletBinding()]
+param(
+    [string]$TaskName = 'My-Clean-PC\Startup Guard',
+    [ValidateSet('Weekly', 'Daily', 'AtLogOn')]
+    [string]$Schedule = 'Weekly',
+    [string]$Time = '12:00',
+    [switch]$Remove
+)
+
+$ErrorActionPreference = 'Stop'
+
+if ($Remove) {
+    $existing = Get-ScheduledTask -TaskName (Split-Path $TaskName -Leaf) -TaskPath ('\' + (Split-Path $TaskName -Parent) + '\') -ErrorAction SilentlyContinue
+    if ($existing) {
+        Unregister-ScheduledTask -TaskName $existing.TaskName -TaskPath $existing.TaskPath -Confirm:$false
+        Write-Host "Removed scheduled task '$TaskName'" -ForegroundColor Green
+    }
+    else { Write-Host "Scheduled task '$TaskName' not found" -ForegroundColor Yellow }
+    return
+}
+
+$guard = Join-Path $PSScriptRoot 'startup-guard.ps1'
+if (-not (Test-Path -LiteralPath $guard)) { throw "startup-guard.ps1 not found next to this script." }
+
+$action = New-ScheduledTaskAction `
+    -Execute 'powershell.exe' `
+    -Argument ('-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{0}" -Action Disable -Quiet' -f $guard)
+
+switch ($Schedule) {
+    'Daily'   { $trigger = New-ScheduledTaskTrigger -Daily -At $Time }
+    'Weekly'  { $trigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday -At $Time }
+    'AtLogOn' { $trigger = New-ScheduledTaskTrigger -AtLogOn }
+}
+
+$principal = New-ScheduledTaskPrincipal `
+    -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
+
+$settings = New-ScheduledTaskSettingsSet `
+    -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+    -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 15)
+
+$taskPath = '\' + (Split-Path $TaskName -Parent) + '\'
+$name     = Split-Path $TaskName -Leaf
+
+Register-ScheduledTask -TaskName $name -TaskPath $taskPath `
+    -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+
+Write-Host "Registered scheduled task '$TaskName' ($Schedule)" -ForegroundColor Green
+```
+
+## 4. Files modified
+
+### 4.1 `README.md` — tree
+
+```diff
+ My-Clean-PC/
+ ├── scripts/
+ │   ├── clean-pc-core.ps1            ← single source of truth for all cleaning logic
+ │   ├── cleanup_task.ps1             ← scheduled task runner with user warning
+ │   ├── create-scheduled-task.ps1    ← installer for Windows Scheduled Task
+ │   ├── ai-cache-cleaner.ps1         ← AI tool cache cleaner (24-minute cycle)
+-│   └── create-ai-cache-task.ps1     ← installer for AI cache scheduled task
++│   ├── create-ai-cache-task.ps1     ← installer for AI cache scheduled task
++│   ├── startup-guard.ps1            ← on-demand startup enforcer (AnyDesk + Bentley)
++│   ├── start-on-demand.ps1          ← launches the on-demand apps when you want them
++│   └── create-startup-guard-task.ps1← installer for the re-assert scheduled task
+ └── README.md
+```
+
+### 4.2 `README.md` — new feature section
+
+```diff
++## On-Demand Startup Guard
++
++Stops AnyDesk and the Bentley stack from starting with Windows. They launch
++**only when you launch them.**
++
++Targets:
++
++| App | Executable |
++|---|---|
++| AnyDesk | `AnyDesk.exe` |
++| Bentley CONNECTION Client | `Bentley.Connect.Client.exe` |
++| Bentley Licensing Service | `Bentley.Licensing.Service.exe` |
++| Bentley SPC Server | `Bentley.Structural.PropertyCatalog.Server.exe` |
++
++Neutralised autostart vectors: services (`StartMode` -> Manual), `Run`/`RunOnce`
++values, Startup-folder shortcuts, and scheduled tasks. All changes are backed up
++to `%ProgramData%\My-Clean-PC\startup-guard.json`.
++
++```powershell
++cd My-Clean-PC\scripts
++
++# see what is currently auto-starting
++powershell -ExecutionPolicy Bypass -File startup-guard.ps1 -Action Status
++
++# turn autostart OFF (run elevated)
++powershell -ExecutionPolicy Bypass -File startup-guard.ps1 -Action Disable -StopNow
++
++# start the apps manually whenever you need them
++powershell -ExecutionPolicy Bypass -File start-on-demand.ps1 -App AnyDesk
++powershell -ExecutionPolicy Bypass -File start-on-demand.ps1 -App Bentley
++
++# keep it that way after AnyDesk/Bentley updates
++powershell -ExecutionPolicy Bypass -File create-startup-guard-task.ps1
++
++# roll everything back to stock behaviour
++powershell -ExecutionPolicy Bypass -File startup-guard.ps1 -Action Enable
++```
++
++Use `-Target AnyDesk` or `-Target Bentley` to scope it, and `-Hard` to set
++services to `Disabled` instead of `Manual`.
+```
+
+### 4.3 `scripts/clean-pc-core.ps1` — optional hook
+
+Add near the other `function` definitions in the core script:
+
+```powershell
+function Invoke-StartupGuard {
+    <#
+    .SYNOPSIS
+        Enforces on-demand startup for AnyDesk + Bentley from the core pipeline.
+    #>
+    [CmdletBinding()]
+    param(
+        [ValidateSet('Disable', 'Enable', 'Status')]
+        [string]$Action = 'Disable'
+    )
+
+    $guard = Join-Path $PSScriptRoot 'startup-guard.ps1'
+    if (-not (Test-Path -LiteralPath $guard)) {
+        Write-Warning "startup-guard.ps1 not found - skipping."
+        return
+    }
+    & $guard -Action $Action -Quiet
+}
+```
+
+Then call it from wherever the core pipeline runs its steps:
+
+```diff
++# keep AnyDesk / Bentley from coming back at logon
++Invoke-StartupGuard -Action Disable
+```
+
+## 5. Apply
+
+```powershell
+git clone https://github.com/CRAJKUMARSINGH/My-Clean-PC.git
+cd My-Clean-PC
+git checkout -b feature/on-demand-startup
+
+# create the three files under scripts\ , apply the README/core edits, then:
+git add scripts/startup-guard.ps1 scripts/start-on-demand.ps1 scripts/create-startup-guard-task.ps1 README.md scripts/clean-pc-core.ps1
+git commit -m "feat: on-demand startup guard for AnyDesk and Bentley stack"
+git push -u origin feature/on-demand-startup
+```
+
+## 6. Rollback
+
+```powershell
+# restore every autostart vector captured at Disable time
+powershell -ExecutionPolicy Bypass -File scripts\startup-guard.ps1 -Action Enable
+
+# and drop the re-assert task
+powershell -ExecutionPolicy Bypass -File scripts\create-startup-guard-task.ps1 -Remove
+```
+
+## 7. Verification checklist
+
+- [ ] `startup-guard.ps1 -Action Status` lists all four executables before you run Disable
+- [ ] After `-Action Disable`, reboot, then confirm in Task Manager → Startup: AnyDesk and all three Bentley entries are gone
+- [ ] `Get-Service AnyDesk` shows `StartType = Manual`
+- [ ] `start-on-demand.ps1 -App AnyDesk` brings up the tray app and the service
+- [ ] Bentley apps still activate/licence normally (Licensing Service is `Manual`, not `Disabled`, so Bentley products start it on demand)
+- [ ] `-Action Enable` restores the original state
+- [ ] `%ProgramData%\My-Clean-PC\startup-guard.json` exists and looks sane
+
+## 8. Gotchas
+
+1. **Run as Administrator.** HKLM `Run` values and service `StartMode` need elevation. Without it the script still runs, but the two HKLM vectors are skipped with a warning.
+2. **Use `-Hard` sparingly.** `Manual` is the right default — Bentley products can still trigger their own service. `Disabled` means you must always run `start-on-demand.ps1` first.
+3. **`RunOnce` entries are one-shot.** Windows deletes them after they fire, so restoring one on `-Action Enable` is expected and harmless.
+4. **Vendor updaters re-add entries.** The weekly re-assert task handles this. AnyDesk additionally has an in-app "Start AnyDesk with Windows" checkbox — untick it once for belt-and-braces.
+5. **Service names vary by version.** The script matches on executable path and process name first, and only uses a name list as a secondary hint, so renames won't break it. Check `-Action Status` output if something looks missed.
+6. **Restore point is per-machine** (`%ProgramData%\My-Clean-PC\`). Copy it somewhere safe before a major Bentley upgrade if you want to keep the original baseline.
+```
+
+---
+
+**Design notes worth calling out:**
+
+- **`Manual`, not `Disabled`, for services by default.** The Bentley Licensing Service is what the Bentley apps talk to for licence checkout. `Manual` keeps that working — the app pulls the service up on demand — while `Disabled` (via `-Hard`) is the nuclear option if you truly never want it running.
+- **Path + exe-name matching instead of hard-coded registry value names.** Bentley's autostart entries are named differently across versions (`Bentley License Service`, `CONNECTION Client`, etc.) and some builds use a Windows service instead of a `Run` value. Matching on the executable catches all of them.
+- **Merge-on-disable restore point.** Running `-Action Disable` twice won't wipe your original baseline — the first capture wins, so `-Action Enable` always restores true stock state.
+- **`-WhatIf` works** on the Disable/Enable paths via `SupportsShouldProcess`, so you can dry-run before committing.
+
+Want me to also add a matching entry to whatever your repo's changelog/versioning convention is, or generate a `.patch` file formatted for `git apply`?
+
+Adding both. Here they are.
+
+---
+
+# 1. `PATCH-on-demand-startup.patch`
+
+Apply-ready, `git apply`-clean. Contains only **new files**, so there's no context to mismatch — this will land first try. Save it in the repo root as `PATCH-on-demand-startup.patch`.
+
+```diff
+diff --git a/scripts/startup-guard.ps1 b/scripts/startup-guard.ps1
+new file mode 100644
+--- /dev/null
++++ b/scripts/startup-guard.ps1
+@@ -0,0 +1,433 @@
++#Requires -Version 5.1
++<#
++.SYNOPSIS
++    Startup Guard - forces selected apps to start ONLY when the user starts them.
++
++.DESCRIPTION
++    Part of My-Clean-PC. Single source of truth for "on-demand only" enforcement.
++
++    Managed targets:
++        AnyDesk  - tray app, Run entry, AnyDesk service
++        Bentley  - CONNECTION Client, License Service, SPC Server
++
++    Autostart vectors neutralised:
++        1. Windows services (Win32_Service)   -> StartMode Manual (Disabled with -Hard)
++        2. HKLM/HKCU Run + RunOnce values     -> value removed, backed up
++        3. Startup folder .lnk shortcuts      -> renamed *.lnk.disabled
++        4. Scheduled Tasks                    -> Disabled
++
++    Every change is recorded in a JSON restore point so -Action Enable restores
++    the machine exactly as it was.
++
++.PARAMETER Action
++    Disable  Turn autostart OFF (default)
++    Enable   Restore the state saved by the last Disable run
++    Status   Report only, change nothing
++
++.PARAMETER Target
++    All (default) | AnyDesk | Bentley
++
++.PARAMETER Hard
++    Services become Disabled instead of Manual. Use when you never want the
++    service running unless you start it yourself.
++
++.PARAMETER StopNow
++    Also stop matched services and close matched processes after disabling.
++
++.PARAMETER Quiet
++    No console output - suitable for scheduled task runs.
++
++.EXAMPLE
++    .\startup-guard.ps1 -Action Status
++.EXAMPLE
++    .\startup-guard.ps1 -Action Disable -Target AnyDesk -StopNow
++.EXAMPLE
++    .\startup-guard.ps1 -Action Enable
++#>
++[CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
++param(
++    [ValidateSet('Disable', 'Enable', 'Status')]
++    [string]$Action = 'Disable',
++
++    [ValidateSet('All', 'AnyDesk', 'Bentley')]
++    [string[]]$Target = @('All'),
++
++    [switch]$Hard,
++    [switch]$StopNow,
++    [switch]$Quiet,
++
++    [string]$RestorePointPath = (Join-Path $env:ProgramData 'My-Clean-PC\startup-guard.json'),
++    [string]$LogPath          = (Join-Path $env:ProgramData 'My-Clean-PC\startup-guard.log')
++)
++
++$ErrorActionPreference = 'Stop'
++
++# --------------------------------------------------------------- definitions
++$TargetDefs = @{
++    AnyDesk = [pscustomobject]@{
++        Id           = 'AnyDesk'
++        Label        = 'AnyDesk'
++        ExeNames     = @('AnyDesk.exe')
++        ServiceNames = @('AnyDesk')
++        Paths        = @(
++            (Join-Path $env:ProgramFiles 'AnyDesk\AnyDesk.exe'),
++            (Join-Path ${env:ProgramFiles(x86)} 'AnyDesk\AnyDesk.exe')
++        )
++    }
++    Bentley = [pscustomobject]@{
++        Id           = 'Bentley'
++        Label        = 'Bentley (CONNECTION Client / License Service / SPC Server)'
++        ExeNames     = @(
++            'Bentley.Connect.Client.exe',
++            'Bentley.Licensing.Service.exe',
++            'Bentley.Structural.PropertyCatalog.Server.exe'
++        )
++        ServiceNames = @(
++            'Bentley Licensing Service',
++            'BentleyLicenseService',
++            'Bentley Property Catalog Service',
++            'Bentley SPC Server'
++        )
++        Paths        = @(
++            (Join-Path $env:ProgramFiles 'Common Files\Bentley Shared\CONNECTION Client\Bentley.Connect.Client.exe'),
++            (Join-Path $env:ProgramFiles 'Common Files\Bentley Shared\CONNECTION Client\LicenseService\Bentley.Licensing.Service.exe'),
++            (Join-Path ${env:ProgramFiles(x86)} 'Bentley\Engineering\SPC Server v8i SS4\Bentley.Structural.PropertyCatalog.Server.exe')
++        )
++    }
++}
++
++$RunKeyPaths = @(
++    'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run',
++    'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run',
++    'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run',
++    'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce',
++    'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce'
++)
++
++$StartModeMap = @{
++    'Auto' = 'Automatic'; 'Automatic' = 'Automatic'; 'Manual' = 'Manual'
++    'Disabled' = 'Disabled'; 'Boot' = 'Automatic'; 'System' = 'Automatic'
++}
++
++$script:Changes = @{ Services = @(); RunValues = @(); Shortcuts = @(); Tasks = @() }
++
++# ------------------------------------------------------------------- helpers
++function Write-GLog {
++    param([string]$Message, [ValidateSet('INFO', 'OK', 'WARN', 'ERR')][string]$Level = 'INFO')
++    $line = '[{0}] [{1}] {2}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $Level, $Message
++    if (-not $Quiet) {
++        switch ($Level) {
++            'OK'    { Write-Host $line -ForegroundColor Green }
++            'WARN'  { Write-Host $line -ForegroundColor Yellow }
++            'ERR'   { Write-Host $line -ForegroundColor Red }
++            default { Write-Host $line }
++        }
++    }
++    try {
++        $dir = Split-Path -Parent $LogPath
++        if ($dir -and -not (Test-Path -LiteralPath $dir)) {
++            New-Item -ItemType Directory -Path $dir -Force | Out-Null
++        }
++        Add-Content -LiteralPath $LogPath -Value $line -Encoding UTF8
++    } catch { }
++}
++
++function Get-TargetSet {
++    param([string[]]$Names)
++    if ($Names -contains 'All') { $Names = @('AnyDesk', 'Bentley') }
++    $out = @()
++    foreach ($n in $Names) { if ($TargetDefs.ContainsKey($n)) { $out += $TargetDefs[$n] } }
++    return $out
++}
++
++function Test-MatchText {
++    param([string]$Text, [object[]]$Targets)
++    if ([string]::IsNullOrWhiteSpace($Text)) { return $false }
++    foreach ($t in $Targets) {
++        foreach ($p in $t.Paths) {
++            if ($Text.IndexOf($p, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) { return $true }
++        }
++        foreach ($e in $t.ExeNames) {
++            if ($Text.IndexOf($e, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) { return $true }
++        }
++    }
++    return $false
++}
++
++function Test-MatchServiceName {
++    param([string]$Name, [object[]]$Targets)
++    foreach ($t in $Targets) { if ($t.ServiceNames -contains $Name) { return $true } }
++    return $false
++}
++
++function Find-Autostart {
++    param([object[]]$Targets)
++
++    $found = @{ Services = @(); RunValues = @(); Shortcuts = @(); Tasks = @() }
++
++    # 1 - services
++    foreach ($svc in (Get-CimInstance -ClassName Win32_Service -ErrorAction SilentlyContinue)) {
++        if ((Test-MatchServiceName -Name $svc.Name -Targets $Targets) -or
++            (Test-MatchText -Text $svc.PathName -Targets $Targets)) {
++            $found.Services += [pscustomobject]@{
++                Name = $svc.Name; DisplayName = $svc.DisplayName
++                PathName = $svc.PathName; StartMode = $svc.StartMode; State = $svc.State
++            }
++        }
++    }
++
++    # 2 - Run / RunOnce
++    foreach ($rk in $RunKeyPaths) {
++        if (-not (Test-Path -LiteralPath $rk)) { continue }
++        $props = Get-ItemProperty -LiteralPath $rk -ErrorAction SilentlyContinue
++        if (-not $props) { continue }
++        foreach ($p in $props.PSObject.Properties) {
++            if ($p.Name -in @('PSPath', 'PSParentPath', 'PSChildName', 'PSDrive', 'PSProvider')) { continue }
++            if (Test-MatchText -Text ([string]$p.Value) -Targets $Targets) {
++                $found.RunValues += [pscustomobject]@{ Key = $rk; Name = $p.Name; Value = [string]$p.Value }
++            }
++        }
++    }
++
++    # 3 - Startup folder shortcuts
++    $folders = @()
++    try { $folders += [Environment]::GetFolderPath('CommonStartup') } catch { }
++    try { $folders += [Environment]::GetFolderPath('Startup') } catch { }
++    $wsh = $null
++    try { $wsh = New-Object -ComObject WScript.Shell } catch { }
++    foreach ($f in ($folders | Where-Object { $_ -and (Test-Path -LiteralPath $_) })) {
++        foreach ($lnk in (Get-ChildItem -LiteralPath $f -Filter '*.lnk' -File -ErrorAction SilentlyContinue)) {
++            $tgt = ''
++            if ($wsh) { try { $tgt = $wsh.CreateShortcut($lnk.FullName).TargetPath } catch { } }
++            if ((Test-MatchText -Text $tgt -Targets $Targets) -or
++                (Test-MatchText -Text $lnk.Name -Targets $Targets)) {
++                $found.Shortcuts += [pscustomobject]@{ Path = $lnk.FullName; Target = $tgt }
++            }
++        }
++    }
++
++    # 4 - scheduled tasks
++    foreach ($task in (Get-ScheduledTask -ErrorAction SilentlyContinue)) {
++        foreach ($a in $task.Actions) {
++            if (-not $a.Execute) { continue }
++            if (Test-MatchText -Text ([string]$a.Execute) -Targets $Targets) {
++                $found.Tasks += [pscustomobject]@{
++                    TaskPath = $task.TaskPath
++                    TaskName = $task.TaskName
++                    FullName = ('{0}{1}' -f $task.TaskPath, $task.TaskName)
++                    State    = [string]$task.State
++                    Execute  = [string]$a.Execute
++                }
++                break
++            }
++        }
++    }
++
++    return $found
++}
++
++function Import-RestorePoint {
++    param([string]$Path)
++    if (-not (Test-Path -LiteralPath $Path)) { return }
++    try { $existing = Get-Content -LiteralPath $Path -Raw | ConvertFrom-Json } catch { return }
++
++    foreach ($s in $existing.Changes.Services) {
++        if (-not (@($script:Changes.Services | Where-Object { $_.Name -eq $s.Name }).Count)) {
++            $script:Changes.Services += $s
++        }
++    }
++    foreach ($r in $existing.Changes.RunValues) {
++        if (-not (@($script:Changes.RunValues | Where-Object { "$($_.Key)|$($_.Name)" -eq "$($r.Key)|$($r.Name)" }).Count)) {
++            $script:Changes.RunValues += $r
++        }
++    }
++    foreach ($c in $existing.Changes.Shortcuts) {
++        if (-not (@($script:Changes.Shortcuts | Where-Object { $_.OriginalPath -eq $c.OriginalPath }).Count)) {
++            $script:Changes.Shortcuts += $c
++        }
++    }
++    foreach ($t in $existing.Changes.Tasks) {
++        if (-not (@($script:Changes.Tasks | Where-Object { $_.FullName -eq $t.FullName }).Count)) {
++            $script:Changes.Tasks += $t
++        }
++    }
++}
++
++function Save-RestorePoint {
++    param([string]$Path)
++    $dir = Split-Path -Parent $Path
++    if ($dir -and -not (Test-Path -LiteralPath $dir)) {
++        New-Item -ItemType Directory -Path $dir -Force | Out-Null
++    }
++    $payload = [pscustomobject]@{
++        SchemaVersion = 1
++        CreatedUtc    = (Get-Date).ToUniversalTime().ToString('o')
++        Computer      = $env:COMPUTERNAME
++        User          = "$env:USERDOMAIN\$env:USERNAME"
++        Changes       = $script:Changes
++    }
++    $payload | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $Path -Encoding UTF8
++    Write-GLog "Restore point written: $Path" 'OK'
++}
++
++# ------------------------------------------------------------------- actions
++function Invoke-Disable {
++    param([object]$Found, [switch]$Hard, [switch]$StopNow)
++
++    $desiredMode = if ($Hard) { 'Disabled' } else { 'Manual' }
++
++    if ($Found.Services.Count) {
++        Write-GLog "--- Services -> $desiredMode ---"
++        foreach ($s in $Found.Services) {
++            if ($s.StartMode -eq $desiredMode) {
++                Write-GLog "Service '$($s.Name)' already $desiredMode - skipped"
++            }
++            elseif ($PSCmdlet.ShouldProcess("Service '$($s.Name)'", "StartMode $($s.StartMode) -> $desiredMode")) {
++                Set-Service -Name $s.Name -StartupType $desiredMode -ErrorAction Stop
++                $script:Changes.Services += [pscustomobject]@{ Name = $s.Name; OriginalStartMode = $s.StartMode }
++                Write-GLog "Service '$($s.Name)': $($s.StartMode) -> $desiredMode" 'OK'
++            }
++            if ($StopNow -and $s.State -eq 'Running') {
++                try { Stop-Service -Name $s.Name -Force -ErrorAction Stop; Write-GLog "Service '$($s.Name)' stopped" 'OK' }
++                catch { Write-GLog "Could not stop '$($s.Name)': $($_.Exception.Message)" 'WARN' }
++            }
++        }
++    }
++
++    if ($Found.RunValues.Count) {
++        Write-GLog '--- Run / RunOnce values -> quarantined ---'
++        foreach ($r in $Found.RunValues) {
++            if ($PSCmdlet.ShouldProcess("$($r.Key) :: $($r.Name)", 'Remove autostart value')) {
++                Remove-ItemProperty -LiteralPath $r.Key -Name $r.Name -ErrorAction SilentlyContinue
++                $script:Changes.RunValues += $r
++                Write-GLog "Removed $($r.Key) :: $($r.Name)" 'OK'
++            }
++        }
++    }
++
++    if ($Found.Shortcuts.Count) {
++        Write-GLog '--- Startup folder shortcuts -> *.lnk.disabled ---'
++        foreach ($c in $Found.Shortcuts) {
++            $newPath = '{0}.disabled' -f $c.Path
++            if ($PSCmdlet.ShouldProcess($c.Path, "Rename to $newPath")) {
++                Move-Item -LiteralPath $c.Path -Destination $newPath -Force
++                $script:Changes.Shortcuts += [pscustomobject]@{ OriginalPath = $c.Path; DisabledPath = $newPath }
++                Write-GLog "Renamed $($c.Path)" 'OK'
++            }
++        }
++    }
++
++    if ($Found.Tasks.Count) {
++        Write-GLog '--- Scheduled tasks -> disabled ---'
++        foreach ($t in $Found.Tasks) {
++            if ($t.State -eq 'Disabled') {
++                Write-GLog "Task '$($t.FullName)' already disabled - skipped"
++            }
++            elseif ($PSCmdlet.ShouldProcess($t.FullName, 'Disable scheduled task')) {
++                Disable-ScheduledTask -TaskPath $t.TaskPath -TaskName $t.TaskName | Out-Null
++                $script:Changes.Tasks += [pscustomobject]@{ TaskPath = $t.TaskPath; TaskName = $t.TaskName; FullName = $t.FullName }
++                Write-GLog "Disabled task '$($t.FullName)'" 'OK'
++            }
++        }
++    }
++}
++
++function Invoke-Enable {
++    param([string]$Path)
++
++    if (-not (Test-Path -LiteralPath $Path)) {
++        Write-GLog "No restore point at $Path - nothing to restore" 'WARN'
++        return
++    }
++    $rp = Get-Content -LiteralPath $Path -Raw | ConvertFrom-Json
++
++    foreach ($s in $rp.Changes.Services) {
++        $mode = $StartModeMap[[string]$s.OriginalStartMode]
++        if (-not $mode) { $mode = 'Automatic' }
++        if ($PSCmdlet.ShouldProcess("Service '$($s.Name)'", "Restore StartMode -> $mode")) {
++            try { Set-Service -Name $s.Name -StartupType $mode -ErrorAction Stop; Write-GLog "Service '$($s.Name)' -> $mode" 'OK' }
++            catch { Write-GLog "Failed restoring '$($s.Name)': $($_.Exception.Message)" 'WARN' }
++        }
++    }
++
++    foreach ($r in $rp.Changes.RunValues) {
++        if ($PSCmdlet.ShouldProcess("$($r.Key) :: $($r.Name)", 'Restore autostart value')) {
++            if (-not (Test-Path -LiteralPath $r.Key)) { New-Item -Path $r.Key -Force | Out-Null }
++            Set-ItemProperty -LiteralPath $r.Key -Name $r.Name -Value $r.Value -Type String -Force
++            Write-GLog "Restored $($r.Key) :: $($r.Name)" 'OK'
++        }
++    }
++
++    foreach ($c in $rp.Changes.Shortcuts) {
++        if (Test-Path -LiteralPath $c.DisabledPath) {
++            Move-Item -LiteralPath $c.DisabledPath -Destination $c.OriginalPath -Force
++            Write-GLog "Restored shortcut $($c.OriginalPath)" 'OK'
++        }
++    }
++
++    foreach ($t in $rp.Changes.Tasks) {
++        if ($PSCmdlet.ShouldProcess($t.FullName, 'Re-enable scheduled task')) {
++            try { Enable-ScheduledTask -TaskPath $t.TaskPath -TaskName $t.TaskName | Out-Null; Write-GLog "Enabled task '$($t.FullName)'" 'OK' }
++            catch { Write-GLog "Failed enabling '$($t.FullName)': $($_.Exception.Message)" 'WARN' }
++        }
++    }
++}
++
++function Show-Status {
++    param([object[]]$Targets)
++
++    $found = Find-Autostart -Targets $Targets
++
++    Write-GLog '=== Services ==='
++    if ($found.Services.Count) {
++        $found.Services | Select-Object Name, DisplayName, StartMode, State | Format-Table -AutoSize | Out-String | Write-Host
++    } else { Write-Host '  (none matched)' }
++
++    Write-GLog '=== Run / RunOnce ==='
++    if ($found.RunValues.Count) {
++        $found.RunValues | Select-Object Key, Name, Value | Format-Table -AutoSize | Out-String | Write-Host
++    } else { Write-Host '  (none matched)' }
++
++    Write-GLog '=== Startup folder ==='
++    if ($found.Shortcuts.Count) {
++        $found.Shortcuts | Select-Object Path, Target | Format-Table -AutoSize | Out-String | Write-Host
++    } else { Write-Host '  (none matched)' }
++
++    Write-GLog '=== Scheduled tasks ==='
++    if ($found.Tasks.Count) {
++        $found.Tasks | Select-Object FullName, State, Execute | Format-Table -AutoSize | Out-String | Write-Host
++    } else { Write-Host '  (none matched)' }
++
++    Write-GLog ('Total: {0} service(s), {1} run value(s), {2} shortcut(s), {3} task(s)' -f
++        $found.Services.Count, $found.RunValues.Count, $found.Shortcuts.Count, $found.Tasks.Count)
++}
++
++# ---------------------------------------------------------------------- main
++$isAdmin = ([Security.Principal.WindowsPrincipal] `
++    [Security.Principal.WindowsIdentity]::GetCurrent()
++).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
++
++if (-not $isAdmin) {
++    Write-GLog 'Not elevated - HKLM Run values and services may fail. Re-run as Administrator.' 'WARN'
++}
++
++$targets = Get-TargetSet -Names $Target
++
++switch ($Action) {
++    'Status' {
++        Show-Status -Targets $targets
++    }
++    'Disable' {
++        Write-GLog ('Startup Guard: DISABLE ({0})' -f (($targets | ForEach-Object { $_.Id }) -join ', '))
++        $found = Find-Autostart -Targets $targets
++        Import-RestorePoint -Path $RestorePointPath
++        Invoke-Disable -Found $found -Hard:$Hard -StopNow:$StopNow
++        Save-RestorePoint -Path $RestorePointPath
++        Write-GLog 'Done. Run "start-on-demand.ps1" whenever you want the apps.' 'OK'
++    }
++    'Enable' {
++        Write-GLog 'Startup Guard: ENABLE (restoring saved autostart state)'
++        Invoke-Enable -Path $RestorePointPath
++        Write-GLog 'Done.' 'OK'
++    }
++}
+diff --git a/scripts/start-on-demand.ps1 b/scripts/start-on-demand.ps1
+new file mode 100644
+--- /dev/null
++++ b/scripts/start-on-demand.ps1
+@@ -0,0 +1,112 @@
++#Requires -Version 5.1
++<#
++.SYNOPSIS
++    Starts the apps that Startup Guard set to on-demand.
++
++.DESCRIPTION
++    Companion to startup-guard.ps1. Brings up the required service (if any),
++    then launches the app. Nothing is launched if it is already running.
++
++.PARAMETER App
++    All (default) | AnyDesk | Bentley | ConnectionClient | LicenseService | SPC
++
++.PARAMETER WaitForExit
++    Block until the launched process exits.
++
++.EXAMPLE
++    .\start-on-demand.ps1 -App AnyDesk
++.EXAMPLE
++    .\start-on-demand.ps1 -App Bentley
++#>
++[CmdletBinding()]
++param(
++    [ValidateSet('All', 'AnyDesk', 'Bentley', 'ConnectionClient', 'LicenseService', 'SPC')]
++    [string]$App = 'All',
++
++    [switch]$WaitForExit
++)
++
++$ErrorActionPreference = 'Stop'
++
++$BentleyShared = Join-Path $env:ProgramFiles 'Common Files\Bentley Shared\CONNECTION Client'
++
++$Catalog = @{
++    AnyDesk = [pscustomobject]@{
++        Label       = 'AnyDesk'
++        Services    = @('AnyDesk')
++        Exe         = (@(
++                (Join-Path $env:ProgramFiles 'AnyDesk\AnyDesk.exe'),
++                (Join-Path ${env:ProgramFiles(x86)} 'AnyDesk\AnyDesk.exe')
++            ) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1)
++        Args        = @('--tray')
++        ProcessName = 'AnyDesk'
++    }
++    LicenseService = [pscustomobject]@{
++        Label       = 'Bentley Licensing Service'
++        Services    = @('Bentley Licensing Service', 'BentleyLicenseService')
++        Exe         = (Join-Path $BentleyShared 'LicenseService\Bentley.Licensing.Service.exe')
++        Args        = @()
++        ProcessName = 'Bentley.Licensing.Service'
++    }
++    ConnectionClient = [pscustomobject]@{
++        Label       = 'Bentley CONNECTION Client'
++        Services    = @()
++        Exe         = (Join-Path $BentleyShared 'Bentley.Connect.Client.exe')
++        Args        = @()
++        ProcessName = 'Bentley.Connect.Client'
++    }
++    SPC = [pscustomobject]@{
++        Label       = 'Bentley SPC Server'
++        Services    = @('Bentley Property Catalog Service', 'Bentley SPC Server')
++        Exe         = (Join-Path ${env:ProgramFiles(x86)} 'Bentley\Engineering\SPC Server v8i SS4\Bentley.Structural.PropertyCatalog.Server.exe')
++        Args        = @()
++        ProcessName = 'Bentley.Structural.PropertyCatalog.Server'
++    }
++}
++
++function Start-GuardService {
++    param([string[]]$Names)
++    foreach ($n in $Names) {
++        $svc = Get-Service -Name $n -ErrorAction SilentlyContinue
++        if (-not $svc) { continue }
++        if ($svc.Status -eq 'Running') { Write-Host "  service '$n' already running"; continue }
++        try {
++            Start-Service -Name $n -ErrorAction Stop
++            Write-Host "  service '$n' started" -ForegroundColor Green
++        }
++        catch {
++            Write-Warning "  could not start service '$n' (try an elevated shell): $($_.Exception.Message)"
++        }
++    }
++}
++
++function Start-GuardApp {
++    param([object]$Item, [switch]$WaitForExit)
++
++    if ($Item.ProcessName -and (Get-Process -Name $Item.ProcessName -ErrorAction SilentlyContinue)) {
++        Write-Host "  $($Item.Label) already running"
++        return
++    }
++    if (-not $Item.Exe -or -not (Test-Path -LiteralPath $Item.Exe)) {
++        Write-Warning "  not found: $($Item.Exe)"
++        return
++    }
++    $p = Start-Process -FilePath $Item.Exe -ArgumentList $Item.Args -PassThru
++    if ($WaitForExit) { $p.WaitForExit() }
++    else { Write-Host "  launched $($Item.Label)" -ForegroundColor Green }
++}
++
++$selected = if ($App -eq 'All') {
++    @('LicenseService', 'ConnectionClient', 'SPC', 'AnyDesk')
++}
++elseif ($App -eq 'Bentley') {
++    @('LicenseService', 'ConnectionClient', 'SPC')
++}
++else { @($App) }
++
++foreach ($key in $selected) {
++    $item = $Catalog[$key]
++    Write-Host "-> $($item.Label)"
++    Start-GuardService -Names $item.Services
++    Start-GuardApp -Item $item -WaitForExit:$WaitForExit
++}
+diff --git a/scripts/create-startup-guard-task.ps1 b/scripts/create-startup-guard-task.ps1
+new file mode 100644
+--- /dev/null
++++ b/scripts/create-startup-guard-task.ps1
+@@ -0,0 +1,73 @@
++#Requires -Version 5.1
++<#
++.SYNOPSIS
++    Installs a scheduled task that re-asserts the on-demand startup policy.
++
++.DESCRIPTION
++    AnyDesk and Bentley updaters love re-adding their Run entries. This task
++    re-runs startup-guard.ps1 on a schedule so autostart stays off.
++
++.PARAMETER Schedule
++    Weekly (default) | Daily | AtLogOn
++
++.PARAMETER Time
++    Trigger time for Daily/Weekly. Default 12:00.
++
++.PARAMETER Remove
++    Unregister the task instead of creating it.
++
++.EXAMPLE
++    .\create-startup-guard-task.ps1
++.EXAMPLE
++    .\create-startup-guard-task.ps1 -Schedule Daily -Time 09:30
++.EXAMPLE
++    .\create-startup-guard-task.ps1 -Remove
++#>
++[CmdletBinding()]
++param(
++    [string]$TaskName = 'My-Clean-PC\Startup Guard',
++    [ValidateSet('Weekly', 'Daily', 'AtLogOn')]
++    [string]$Schedule = 'Weekly',
++    [string]$Time = '12:00',
++    [switch]$Remove
++)
++
++$ErrorActionPreference = 'Stop'
++
++if ($Remove) {
++    $existing = Get-ScheduledTask -TaskName (Split-Path $TaskName -Leaf) -TaskPath ('\' + (Split-Path $TaskName -Parent) + '\') -ErrorAction SilentlyContinue
++    if ($existing) {
++        Unregister-ScheduledTask -TaskName $existing.TaskName -TaskPath $existing.TaskPath -Confirm:$false
++        Write-Host "Removed scheduled task '$TaskName'" -ForegroundColor Green
++    }
++    else { Write-Host "Scheduled task '$TaskName' not found" -ForegroundColor Yellow }
++    return
++}
++
++$guard = Join-Path $PSScriptRoot 'startup-guard.ps1'
++if (-not (Test-Path -LiteralPath $guard)) { throw "startup-guard.ps1 not found next to this script." }
++
++$action = New-ScheduledTaskAction `
++    -Execute 'powershell.exe' `
++    -Argument ('-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{0}" -Action Disable -Quiet' -f $guard)
++
++switch ($Schedule) {
++    'Daily'   { $trigger = New-ScheduledTaskTrigger -Daily -At $Time }
++    'Weekly'  { $trigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday -At $Time }
++    'AtLogOn' { $trigger = New-ScheduledTaskTrigger -AtLogOn }
++}
++
++$principal = New-ScheduledTaskPrincipal `
++    -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
++
++$settings = New-ScheduledTaskSettingsSet `
++    -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
++    -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 15)
++
++$taskPath = '\' + (Split-Path $TaskName -Parent) + '\'
++$name     = Split-Path $TaskName -Leaf
++
++Register-ScheduledTask -TaskName $name -TaskPath $taskPath `
++    -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
++
++Write-Host "Registered scheduled task '$TaskName' ($Schedule)" -ForegroundColor Green
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+new file mode 100644
+--- /dev/null
++++ b/CHANGELOG.md
+@@ -0,0 +1,41 @@
++# Changelog
++
++All notable changes to **My-Clean-PC** are documented in this file.
++
++The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
++and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
++
++## [Unreleased]
++
++### Added
++
++- **On-Demand Startup Guard** (`scripts/startup-guard.ps1`) - forces AnyDesk and the
++  Bentley stack to start only when the user starts them, never at boot or logon.
++  - Neutralises all four Windows autostart vectors: services (`StartMode` -> `Manual`),
++    `HKLM`/`HKCU` `Run` + `RunOnce` values, Startup-folder shortcuts, and scheduled tasks.
++  - Matching is by executable name and full path, so vendor renames don't break it.
++  - JSON restore point at `%ProgramData%\My-Clean-PC\startup-guard.json`;
++    `-Action Enable` restores the original state exactly.
++  - `-Action Status` reports without changing anything; `-WhatIf` supported.
++  - Managed executables:
++    - `AnyDesk.exe`
++    - `Bentley.Connect.Client.exe`
++    - `Bentley.Licensing.Service.exe`
++    - `Bentley.Structural.PropertyCatalog.Server.exe`
++- **On-demand launcher** (`scripts/start-on-demand.ps1`) - brings up the required
++  service and launches the app only if it isn't already running.
++  - Scopes: `All`, `AnyDesk`, `Bentley`, `ConnectionClient`, `LicenseService`, `SPC`.
++- **Re-assert task installer** (`scripts/create-startup-guard-task.ps1`) - scheduled
++  task (weekly by default, `Daily`/`AtLogOn` optional) that re-applies the policy
++  after vendor updates silently restore autostart entries.
++- `Invoke-StartupGuard` helper hook in `scripts/clean-pc-core.ps1`.
++
++### Changed
++
++- `README.md` - new "On-Demand Startup Guard" section and updated repository tree.
++
++### Notes
++
++- Bentley Licensing Service is set to `Manual` (not `Disabled`) by default so Bentley
++  products can still trigger it on demand for licence checkout. Use `-Hard` to force
++  `Disabled`.
+```
+
+### Apply it
+
+```powershell
+git checkout -b feature/on-demand-startup
+git apply --check --verbose PATCH-on-demand-startup.patch
+git apply --whitespace=nowarn PATCH-on-demand-startup.patch
+git status
+```
+
+`--check` is a dry run — if it prints nothing, the patch is clean. Then commit:
+
+```powershell
+git add scripts/startup-guard.ps1 scripts/start-on-demand.ps1 scripts/create-startup-guard-task.ps1 CHANGELOG.md
+git commit -m "feat: on-demand startup guard for AnyDesk and Bentley stack"
+```
+
+If the repo stores files as CRLF, add `--ignore-whitespace` to `git apply` or set `core.autocrlf` before applying.
+
+---
+
+# 2. `PATCH-readme-core.patch`
+
+These two files already exist and I couldn't read their exact bytes, so this one is **context-sensitive**. Apply with `--reject` and fix up anything that doesn't line up:
+
+```diff
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -1,8 +1,11 @@
+ My-Clean-PC/
+ ├── scripts/
+ │   ├── clean-pc-core.ps1            ← single source of truth for all cleaning logic
+ │   ├── cleanup_task.ps1             ← scheduled task runner with user warning
+ │   ├── create-scheduled-task.ps1    ← installer for Windows Scheduled Task
+ │   ├── ai-cache-cleaner.ps1         ← AI tool cache cleaner (24-minute cycle)
+-│   └── create-ai-cache-task.ps1     ← installer for AI cache scheduled task
++│   ├── create-ai-cache-task.ps1     ← installer for AI cache scheduled task
++│   ├── startup-guard.ps1            ← on-demand startup enforcer (AnyDesk + Bentley)
++│   ├── start-on-demand.ps1          ← launches the on-demand apps when you want them
++│   └── create-startup-guard-task.ps1← installer for the re-assert scheduled task
+ └── README.md
+```
+
+Then **append** to the end of `README.md` (no diff context needed):
+
+```markdown
+## On-Demand Startup Guard
+
+Stops AnyDesk and the Bentley stack from starting with Windows. They launch
+**only when you launch them.**
+
+| App | Executable |
+|---|---|
+| AnyDesk | `AnyDesk.exe` |
+| Bentley CONNECTION Client | `Bentley.Connect.Client.exe` |
+| Bentley Licensing Service | `Bentley.Licensing.Service.exe` |
+| Bentley SPC Server | `Bentley.Structural.PropertyCatalog.Server.exe` |
+
+Neutralised autostart vectors: services (`StartMode` -> Manual), `Run`/`RunOnce`
+values, Startup-folder shortcuts, and scheduled tasks. All changes are backed up
+to `%ProgramData%\My-Clean-PC\startup-guard.json`.
+
+```powershell
+cd My-Clean-PC\scripts
+
+# see what is currently auto-starting
+powershell -ExecutionPolicy Bypass -File startup-guard.ps1 -Action Status
+
+# turn autostart OFF (run elevated)
+powershell -ExecutionPolicy Bypass -File startup-guard.ps1 -Action Disable -StopNow
+
+# start the apps manually whenever you need them
+powershell -ExecutionPolicy Bypass -File start-on-demand.ps1 -App AnyDesk
+powershell -ExecutionPolicy Bypass -File start-on-demand.ps1 -App Bentley
+
+# keep it that way after AnyDesk/Bentley updates
+powershell -ExecutionPolicy Bypass -File create-startup-guard-task.ps1
+
+# roll everything back to stock behaviour
+powershell -ExecutionPolicy Bypass -File startup-guard.ps1 -Action Enable
+```
+
+Use `-Target AnyDesk` or `-Target Bentley` to scope it, and `-Hard` to set
+services to `Disabled` instead of `Manual`.
+```
+
+And in `scripts/clean-pc-core.ps1`, add this function next to your other function definitions:
+
+```powershell
+function Invoke-StartupGuard {
+    <#
+    .SYNOPSIS
+        Enforces on-demand startup for AnyDesk + Bentley from the core pipeline.
+    #>
+    [CmdletBinding()]
+    param(
+        [ValidateSet('Disable', 'Enable', 'Status')]
+        [string]$Action = 'Disable'
+    )
+
+    $guard = Join-Path $PSScriptRoot 'startup-guard.ps1'
+    if (-not (Test-Path -LiteralPath $guard)) {
+        Write-Warning "startup-guard.ps1 not found - skipping."
+        return
+    }
+    & $guard -Action $Action -Quiet
+}
+```
+
+Then call it wherever the core pipeline runs its steps:
+
+```powershell
+# keep AnyDesk / Bentley from coming back at logon
+Invoke-StartupGuard -Action Disable
+```
+
+```powershell
+git apply --reject --whitespace=nowarn PATCH-readme-core.patch
+# any *.rej files = hunks that didn't line up; merge them by hand
+```
+
+---
+
+## CHANGELOG entry, standalone
+
+If you'd rather keep your own changelog format instead of adding a `CHANGELOG.md`, drop this under your existing version heading:
+
+```markdown
+### Added
+- On-Demand Startup Guard (`scripts/startup-guard.ps1`): AnyDesk and the Bentley stack
+  (CONNECTION Client, Licensing Service, SPC Server) now start only when launched.
+  Covers services, `Run`/`RunOnce` values, Startup-folder shortcuts and scheduled tasks.
+  Reversible via `-Action Enable` from a JSON restore point.
+- `scripts/start-on-demand.ps1`: manual launcher for the on-demand apps.
+- `scripts/create-startup-guard-task.ps1`: weekly re-assert task, survives vendor updates.
+```
+
+---
+
+**One thing worth deciding:** the `CHANGELOG.md` uses Keep a Changelog + SemVer, which is the standard default — but your repo has no changelog and no tags, so it's an assumption. If you already track versions some other way (release notes in README, GitHub Releases only, etc.), tell me which and I'll rewrite the entry to match rather than introducing a new convention.

@@ -1,4 +1,4 @@
-#Requires -RunAsAdministrator
+﻿#Requires -RunAsAdministrator
 <#
 .SYNOPSIS
     Disables auto-start and auto-update scheduled tasks for:
@@ -137,7 +137,7 @@ Disable-TasksByPattern -Pattern 'Mozilla'
 foreach ($k in $RunKeys) { Remove-StartupEntry -KeyPath $k -ValuePattern 'Firefox|Mozilla' }
 Disable-ServiceSafe -Name 'MozillaMaintenance'
 
-# Firefox also uses a policies.json to block updates — write it if Firefox is installed
+# Firefox also uses a policies.json to block updates - write it if Firefox is installed
 $FirefoxPolicyDirs = @(
     "$env:ProgramFiles\Mozilla Firefox\distribution",
     "${env:ProgramFiles(x86)}\Mozilla Firefox\distribution"

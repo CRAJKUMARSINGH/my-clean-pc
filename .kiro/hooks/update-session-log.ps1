@@ -4,7 +4,7 @@
 # section into README.md.
 
 param(
-    [string]$RepoRoot = "e:\Rajkumar\my-clean-pc"
+    [string]$RepoRoot = "C:\Users\Rajkumar\my-clean-pc"
 )
 
 $ErrorActionPreference = "SilentlyContinue"

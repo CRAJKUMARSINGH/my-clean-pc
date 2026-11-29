@@ -1,25 +1,25 @@
-# My Clean PC
+﻿# My Clean PC
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=for-the-badge)](LICENSE)
 
-Silent, prompt-free Windows cache, cookie, and AI tool cleaner — passwords, autofill, bookmarks, and Downloads are **never** touched.
+Silent, prompt-free Windows cache, cookie, and AI tool cleaner â€” passwords, autofill, bookmarks, and Downloads are **never** touched.
 
 ---
 
-## 📥 How to Download and Install
+## ðŸ“¥ How to Download and Install
 
 ### Step 1: Download the Repository
 
 Choose **Method A** or **Method B**:
 
-#### Method A — Using Git (Recommended)
+#### Method A â€” Using Git (Recommended)
 Open PowerShell or Command Prompt and run:
 ```powershell
 git clone https://github.com/CRAJKUMARSINGH/my-clean-pc.git
 cd my-clean-pc
 ```
 
-#### Method B — Direct ZIP Download (Without Git)
+#### Method B â€” Direct ZIP Download (Without Git)
 1. Click the green **Code** button on GitHub and select **Download ZIP** (or download from the repository page).
 2. Extract the ZIP archive to a folder on your computer (e.g., `E:\my-clean-pc` or `C:\my-clean-pc`).
 3. Open PowerShell or Command Prompt in that extracted folder.
@@ -28,7 +28,7 @@ cd my-clean-pc
 
 ### Step 2: Choose Installation Option
 
-**⚠️ IMPORTANT: Must be run with Administrator Privileges**
+**âš ï¸ IMPORTANT: Must be run with Administrator Privileges**
 
 You can install **Both Cleaners**, the **7-Minute Cleaner ONLY**, the **24-Minute Cleaner ONLY**, or the **Weekly Cleaner ONLY**:
 
@@ -41,7 +41,7 @@ You can install **Both Cleaners**, the **7-Minute Cleaner ONLY**, the **24-Minut
 
 ---
 
-## ⚙️ Installed Cleaner Sets
+## âš™ï¸ Installed Cleaner Sets
 
 - **`MyCleanPC-7Min`**
   - **Interval**: Repeats automatically **every 7 minutes** when PC is ON.
@@ -55,7 +55,7 @@ You can install **Both Cleaners**, the **7-Minute Cleaner ONLY**, the **24-Minut
 
 ---
 
-## 📋 Cleaner Log Files
+## ðŸ“‹ Cleaner Log Files
 
 | Log File | Script / Source | Description |
 |---|---|---|
@@ -67,7 +67,7 @@ You can install **Both Cleaners**, the **7-Minute Cleaner ONLY**, the **24-Minut
 
 ---
 
-## 📂 Repository Script Breakdown & Functions
+## ðŸ“‚ Repository Script Breakdown & Functions
 
 | File / Script Path | Type | Function & Description |
 |---|---|---|
@@ -92,33 +92,33 @@ You can install **Both Cleaners**, the **7-Minute Cleaner ONLY**, the **24-Minut
 
 ---
 
-## 🧹 What It Cleans
+## ðŸ§¹ What It Cleans
 
 | Target Area | Scope & Details |
 |---|---|
-| **Modern Browser Caches** | Chrome (all profiles), Edge, Firefox, Brave, Vivaldi, Opera<br>• `Cache`, `Code Cache` (js/wasm), `GPUCache`, `ShaderCache`, `DawnCache`<br>• Firefox `cache2`, `startupCache`, `jumpListCache`, `thumbnails` |
-| **AI Tools & Developer Caches** | Cursor, Windsurf, VS Code, Devin, Trae, Antigravity IDE<br>• Local `%LOCALAPPDATA%` cache subdirectories only |
-| **Windows Temporary Files** | `%TEMP%`, `%LOCALAPPDATA%\Temp` (preserving files modified in the last 24h)<br>• `C:\Windows\Temp` (unlocked temp files with Admin rights) |
+| **Modern Browser Caches** | Chrome (all profiles), Edge, Firefox, Brave, Vivaldi, Opera<br>â€¢ `Cache`, `Code Cache` (js/wasm), `GPUCache`, `ShaderCache`, `DawnCache`<br>â€¢ Firefox `cache2`, `startupCache`, `jumpListCache`, `thumbnails` |
+| **AI Tools & Developer Caches** | Cursor, Windsurf, VS Code, Devin, Trae, Antigravity IDE<br>â€¢ Local `%LOCALAPPDATA%` cache subdirectories only |
+| **Windows Temporary Files** | `%TEMP%`, `%LOCALAPPDATA%\Temp` (preserving files modified in the last 24h)<br>â€¢ `C:\Windows\Temp` (unlocked temp files with Admin rights) |
 | **Windows System Caches** | Thumbnail Cache, Icon Cache, safe CleanMgr preset (sanitized) |
 
 ---
 
-## 🛡️ What It Never Touches (Safeguards)
+## ðŸ›¡ï¸ What It Never Touches (Safeguards)
 
-- **Downloads Folder** — `%USERPROFILE%\Downloads` is 100% PRESERVED with strict path barriers.
-- **Passwords & Vaults** — `Login Data`, `key4.db`, `logins.json`, credential stores are NEVER touched.
-- **Bookmarks & Favorites** — `Bookmarks`, `places.sqlite`, bookmarks HTML are NEVER touched.
-- **Cookies & Sessions** — `Cookies`, `Network\Cookies`, `cookies.sqlite` are NEVER touched.
-- **Browsing History** — `History`, `Visited Links`, `places.sqlite` are NEVER touched.
-- **Autofill / Form Data** — `Web Data`, `formhistory.sqlite`, `Autofill` are NEVER touched.
-- **Roaming Profiles & Settings** — `%APPDATA%\Cursor`, `%APPDATA%\Windsurf`, `%APPDATA%\Antigravity IDE` configurations and chats are NEVER touched.
-- **Windows Prefetch & Event Logs** — Preserved intact to prevent performance degradation and maintain system diagnostic logs.
-- **Registry MachineGuid** — Strictly off-limits to preserve Windows activation and licensing integrity.
-- **Windows Update Rollback Files** — `Previous Installations` (`Windows.old`) and restore points are NEVER deleted.
+- **Downloads Folder** â€” `%USERPROFILE%\Downloads` is 100% PRESERVED with strict path barriers.
+- **Passwords & Vaults** â€” `Login Data`, `key4.db`, `logins.json`, credential stores are NEVER touched.
+- **Bookmarks & Favorites** â€” `Bookmarks`, `places.sqlite`, bookmarks HTML are NEVER touched.
+- **Cookies & Sessions** â€” `Cookies`, `Network\Cookies`, `cookies.sqlite` are NEVER touched.
+- **Browsing History** â€” `History`, `Visited Links`, `places.sqlite` are NEVER touched.
+- **Autofill / Form Data** â€” `Web Data`, `formhistory.sqlite`, `Autofill` are NEVER touched.
+- **Roaming Profiles & Settings** â€” `%APPDATA%\Cursor`, `%APPDATA%\Windsurf`, `%APPDATA%\Antigravity IDE` configurations and chats are NEVER touched.
+- **Windows Prefetch & Event Logs** â€” Preserved intact to prevent performance degradation and maintain system diagnostic logs.
+- **Registry MachineGuid** â€” Strictly off-limits to preserve Windows activation and licensing integrity.
+- **Windows Update Rollback Files** â€” `Previous Installations` (`Windows.old`) and restore points are NEVER deleted.
 
 ---
 
-## 🚀 On-Demand Startup Guard
+## ðŸš€ On-Demand Startup Guard
 
 Stops AnyDesk and the Bentley stack from starting with Windows. They launch **only when you launch them.**
 
@@ -157,7 +157,7 @@ Use `-Target AnyDesk` or `-Target Bentley` to scope it, and `-Hard` to set servi
 
 ---
 
-## 🗑️ How to Uninstall
+## ðŸ—‘ï¸ How to Uninstall
 
 To remove scheduled tasks and delete installed files:
 
@@ -169,7 +169,7 @@ powershell -ExecutionPolicy Bypass -File uninstall.ps1
 
 ---
 
-## 🗒️ Session Log
+## ðŸ—’ï¸ Session Log
 
 > Auto-updated every 12 minutes. Full log in [`creat.md`](creat.md).
 
@@ -177,12 +177,15 @@ powershell -ExecutionPolicy Bypass -File uninstall.ps1
 
 | Time | Action |
 |------|--------|
-| 10:00 | Read `DUE-TASKS.txt` — identified 6 AI IDE Roaming paths to clean (Antigravity IDE, Cursor, DEVIN, TRAE, WINDSURF, KIRO) |
+| 2026-11-29 | Session log auto-updated at 2026-11-29 09:00 via `session-log-12min` hook |
+| 2026-11-28 | Session log auto-updated at 2026-11-28 07:00 via `session-log-12min` hook |
+| 2026-11-27 | Session log auto-updated at 2026-11-27 23:48 via `session-log-12min` hook |
+| 10:00 | Read `DUE-TASKS.txt` â€” identified 6 AI IDE Roaming paths to clean (Antigravity IDE, Cursor, DEVIN, TRAE, WINDSURF, KIRO) |
 | 10:05 | Updated `Safe-Cleanup-Engine.ps1` + `clean-pc-core.ps1` to cover all 6 paths; committed `9715629`; pushed to `origin/main`; installed to `%LOCALAPPDATA%\MyCleanPC` |
-| 10:15 | Created `creat.md` session log; set up 12-min auto-update hook (`session-log-12min`); standing order: `creat.md` + `README.md §Session Log` stay in sync |
+| 10:15 | Created `creat.md` session log; set up 12-min auto-update hook (`session-log-12min`); standing order: `creat.md` + `README.md Â§Session Log` stay in sync |
 
 ---
 
-## 📄 License
+## ðŸ“„ License
 
-MIT — see [LICENSE](LICENSE).
+MIT â€” see [LICENSE](LICENSE).

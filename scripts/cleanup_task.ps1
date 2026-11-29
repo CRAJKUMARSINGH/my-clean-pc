@@ -1,4 +1,4 @@
-# My Clean PC - Scheduled Cleanup Task (PowerShell)
+﻿# My Clean PC - Scheduled Cleanup Task (PowerShell)
 # Requires clean-pc-core.ps1 in the same folder (e.g. C:\Scripts\)
 # Run as SYSTEM via Task Scheduler - shows warning before cleaning
 # Downloads folder is intentionally NEVER touched.
@@ -19,7 +19,7 @@ if (-not (Test-Path $corePath)) {
 }
 . $corePath
 
-# PERF-FIX #25: Buffer log writes — use StreamWriter instead of two Add-Content calls per line.
+# PERF-FIX #25: Buffer log writes - use StreamWriter instead of two Add-Content calls per line.
 $script:TaskLogBuffer = [System.Collections.Generic.List[string]]::new()
 
 function Flush-TaskLog {

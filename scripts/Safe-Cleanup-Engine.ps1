@@ -462,17 +462,17 @@ function Get-SafeCleanupTargets {
     # (F) AI & Developer Applications (Roaming & LocalAppData)
     # Target applications requested: Kiro, Antigravity, Devin, Windsurf, Trae, Cursor, Qoder, Warp, Genspark, VS Code
     $aiAppNames = @(
-        # Kiro IDE (from DUE-TASKS: %APPDATA%\KIRO)
+        # Kiro IDE
         "Kiro", "kiro", "KIRO",
-        # Antigravity IDE (from DUE-TASKS: %APPDATA%\Antigravity IDE)
+        # Antigravity IDE
         "Antigravity", "Antigravity IDE", "antigravity ide",
-        # Devin AI (from DUE-TASKS: %APPDATA%\DEVIN)
+        # Devin AI
         "devin", "Devin", "DEVIN",
-        # Windsurf IDE (from DUE-TASKS: %APPDATA%\WINDSURF)
+        # Windsurf IDE
         "Windsurf", "WINDSURF", "windsurf",
-        # Trae AI (from DUE-TASKS: %APPDATA%\TRAE)
+        # Trae AI
         "Trae", "trae", "trae-ai", "TRAE SOLO", "Trae Solo", "trae solo", "trae-solo", "TRAE",
-        # Cursor IDE (from DUE-TASKS: %APPDATA%\Cursor)
+        # Cursor IDE
         "Cursor", "cursor",
         # Other AI/Dev tools
         "Qoder", "qoder", "Warp", "warp",
@@ -535,7 +535,7 @@ function Get-SafeCleanupTargets {
         Add-TargetHelper $dc.Name "$($dc.Name) Cache" $dc.Path $false $true $false
     }
 
-    # (H) DUE-TASKS: Explicit Roaming-path cache cleaning for the 6 AI IDEs listed in DUE-TASKS.txt
+    # (H) Explicit Roaming-path cache cleaning for the 6 AI IDEs
     #     Paths: %APPDATA%\Antigravity IDE, %APPDATA%\Cursor, %APPDATA%\DEVIN,
     #            %APPDATA%\TRAE, %APPDATA%\WINDSURF, %APPDATA%\KIRO
     $dueCacheSubdirs = @(

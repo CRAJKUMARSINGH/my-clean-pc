@@ -26,7 +26,14 @@ $script:SkipPathFragments = @(
     "\Login Data", "\Login Data For Account", "\key4.db", "\logins.json", "\logins-backup.json",
     "\Downloads", "\Downloads\", "Downloads\", "Downloads", "\MyCleanPC\",
     "\Microsoft\Windows\Recent\", "\Microsoft\Windows\History\",
-    "\Microsoft\Windows\Recent\AutomaticDestinations", "\Microsoft\Windows\Recent\CustomDestinations"
+    "\Microsoft\Windows\Recent\AutomaticDestinations", "\Microsoft\Windows\Recent\CustomDestinations",
+    # IDE/AI appearance + state: never delete settings, themes, state DBs, or storage trees
+    "\settings.json", "\keybindings.json", "\state.vscdb", "\state.vscdb.backup",
+    "\storage.json", "\globalStorage", "\workspaceStorage", "\Backups", "\snippets",
+    "\CachedConfigurations", "\CachedProfilesData", "\Local State", "\languagepacks.json",
+    "\Partitions", "\WebStorage", "\SharedStorage", "\Local Storage", "\Session Storage",
+    "\IndexedDB", "\databases", "\ProjectWorkspaces", "\Workspaces", "\snapshots",
+    "\process-monitor", "\ModularData", "\Preferences", "\History"
 )
 
 # Temp roots already cleared this run (avoids duplicate passes that can re-trigger shell UI)
@@ -179,16 +186,16 @@ $script:AiCacheDirNames = @(
     'DawnCache', 'DawnWebGPUCache', 'DawnGraphiteCache', 'blob_storage',
     'CachedExtensionVSIXs', 'CachedExtensions', 'logs', 'Crashpad', 'crashpad',
     'Service Worker', 'ShaderCache', 'GrShaderCache', 'Shared Dictionary',
-    'GraphiteDawnCache',
-    'SharedClientCache', 'CachedProfilesData', 'Partitions', 'Session Storage',
-    'Network', 'aicoding-arms-rum', 'rum-electron-store',
-    'CrashFeedback', 'CachedConfigurations'
+    'GraphiteDawnCache', 'aicoding-arms-rum', 'rum-electron-store', 'CrashFeedback'
 )
 
-# Do not walk into settings/chat trees while hunting cache folders.
+# Do not walk into settings/state/storage trees while hunting cache folders.
 $script:AiCacheSkipDescend = @(
-    'User', 'Users', 'Backups', 'databases', 'IndexedDB',
-    'workspaceStorage', 'WorkspaceStorage', 'globalStorage', 'History'
+    'User', 'Users', 'Backups', 'databases', 'IndexedDB', 'History', 'snippets',
+    'workspaceStorage', 'WorkspaceStorage', 'globalStorage', 'Partitions',
+    'Session Storage', 'Local Storage', 'WebStorage', 'SharedStorage', 'Network',
+    'ProjectWorkspaces', 'Workspaces', 'snapshots', 'process-monitor',
+    'ModularData', 'CachedConfigurations', 'CachedProfilesData'
 )
 
 function Add-UniquePath {
@@ -474,6 +481,17 @@ $script:JunkDirNames = @(
     "Temp", "Tmp", "tmp", "Logs", "Log", "crashpad", "CrashDumps", "blob_storage",
     "startupCache", "OfflineCache", "Application Cache", "INetCache", "WebCache",
     "Updater", "updater", "D3DSCache", "storage", "Crash Reports"
+)
+
+# Directory trees that AppData sweeps must not enter: IDE settings, themes,
+# state DBs, storage partitions, and profile/config caches.
+$script:AppDataSweepSkipDescend = @(
+    'User', 'Users', 'User Data', 'globalStorage', 'workspaceStorage', 'WorkspaceStorage',
+    'Backups', 'databases', 'IndexedDB', 'History', 'snippets', 'Partitions',
+    'Session Storage', 'Local Storage', 'WebStorage', 'SharedStorage', 'Network',
+    'ProjectWorkspaces', 'Workspaces', 'snapshots', 'process-monitor', 'ModularData',
+    'CachedConfigurations', 'CachedProfilesData', 'Preferences', 'Local State',
+    'EBWebView', 'EdgeWebView', 'CefCache', 'DDGWebView', 'MyCleanPC', 'Packages'
 )
 
 function Test-SkipCleanPath {
@@ -986,12 +1004,7 @@ function Restore-ClosedApps {
 }
 
 function Get-MyCleanPCBusyMessage {
-    $closed = @($script:ClosedAppLabels)
-    if ($closed.Count -eq 0) {
-        return "Clearing browser and AI caches. Those apps will be reopened when cleaning finishes."
-    }
-    $list = ($closed | Select-Object -First 4) -join ', '
-    return "Temporarily closed $list so caches can be wiped. I will reopen them when cleaning finishes."
+    return "Clearing browser and AI caches. Running apps are left open; locked files are skipped safely."
 }
 
 function Get-MyCleanPCReadyMessage {
@@ -1081,89 +1094,6 @@ function Show-MyCleanPCNotice {
     if ($env:MYCLEANPC_NO_TOAST -eq '1') { return }
     if (Show-MyCleanPCToast -Title $Title -Body $Body) { return }
     [void](Show-MyCleanPCBalloon -Title $Title -Body $Body)
-}
-
-function Close-AiToolProcesses {
-    param([scriptblock]$Log = { param($m) })
-    # Unlock AI caches. Do not stop Cursor/Code - this cleaner often runs from Cursor.
-    $aiProcesses = @(
-        "Kiro", "kiro", "Windsurf", "Trae", "trae", "TRAE SOLO", "Trae Solo", "trae solo", "trae-solo", "Solo", "solo", "Antigravity", "Qoder", "warp",
-        "Devin", "Genspark", "ChatGPT", "Claude"
-    )
-    # PERF-FIX #20: Batch-stop all AI processes in one pass, then sleep ONCE.
-    # Previously stopped each process and slept 1 second per process serially.
-    $toStop = [System.Collections.Generic.List[string]]::new()
-    foreach ($procName in $aiProcesses) {
-        try {
-            $procs = Get-Process -Name $procName -ErrorAction SilentlyContinue
-            if ($procs) {
-                $exe = Get-MainProcessExecutable $procName
-                Add-ClosedAppLabel $procName
-                Add-ClosedAppRestart -ProcessName $procName -ExePath $exe
-                [void]$toStop.Add($procName)
-            }
-        } catch {}
-    }
-    if ($toStop.Count -gt 0) {
-        & $Log "  Closing AI tool processes (unlock caches): $($toStop -join ', ')"
-        foreach ($procName in $toStop) {
-            try { Stop-Process -Name $procName -Force -ErrorAction SilentlyContinue } catch {}
-        }
-        Start-Sleep -Milliseconds 800  # single wait after all stops
-    }
-}
-
-function Close-NamedProcesses {
-    param(
-        [string[]]$ProcessNames,
-        [scriptblock]$Log = { param($m) },
-        [int]$Rounds = 4   # kept for signature compatibility; logic now batch-stops in one pass
-    )
-    # PERF-FIX #19: Replaced 4-round serial loop (4 × 700ms = 2.8s) with one batch-stop pass.
-    # Collect all running targets, stop them all at once, then do a single wait.
-    # If any are still alive after one cycle, Stop-Process -Force + taskkill handles them.
-    $names = @($ProcessNames | Where-Object { $_ } | ForEach-Object {
-        ([string]$_).Trim() -replace '\.exe$', ''
-    } | Where-Object { $_ -and (Test-SafeBrowserProcessName $_) } | Select-Object -Unique)
-    if ($names.Count -eq 0) { return }
-
-    $toKill = [System.Collections.Generic.List[string]]::new()
-    foreach ($procName in $names) {
-        try {
-            $procs = @(Get-Process -Name $procName -ErrorAction SilentlyContinue)
-            if ($procs.Count -eq 0) { continue }
-            & $Log "  Closing $procName processes..."
-            $exe = Get-MainProcessExecutable $procName
-            Add-ClosedAppLabel $procName
-            Add-ClosedAppRestart -ProcessName $procName -ExePath $exe
-            [void]$toKill.Add($procName)
-        } catch {}
-    }
-    if ($toKill.Count -eq 0) { return }
-
-    # Batch stop - one pass instead of 4 rounds
-    foreach ($procName in $toKill) {
-        try { Stop-Process -Name $procName -Force -ErrorAction SilentlyContinue } catch {}
-        try { & taskkill.exe /F /IM "$procName.exe" /T 2>$null | Out-Null } catch {}
-    }
-    Start-Sleep -Milliseconds 700   # single wait to let OS release file handles
-}
-
-function Close-BrowserProcesses {
-    param(
-        [scriptblock]$Log = { param($m) },
-        [string[]]$ExtraProcessNames = @()
-    )
-    $browserProcesses = @(
-        "chrome", "chrome_proxy", "msedge", "brave", "vivaldi", "opera", "opera_gx",
-        "yandexbrowser", "browser", "chromium", "arc", "wavebox", "sidekick",
-        "centbrowser", "coccoc", "ucbrowser", "epicprivacybrowser",
-        "gensparkbrowser", "genspark", "duckduckgo",
-        "thorium", "iridium", "slimjet", "maxthon", "whale",
-        "firefox", "waterfox", "palemoon", "librewolf", "torbrowser", "basilisk",
-        "floorp", "zen", "mullvadbrowser", "iexplore"
-    ) + @($ExtraProcessNames)
-    Close-NamedProcesses -ProcessNames $browserProcesses -Log $Log
 }
 
 function Remove-SafePathWithRetry {
@@ -1343,7 +1273,7 @@ function Clear-AppDataJunkSweep {
             foreach ($child in [System.IO.Directory]::EnumerateDirectories($cur.Path)) {
                 $childName = [System.IO.Path]::GetFileName($child)
                 if (Test-SkipCleanPath $child) { continue }
-                if ($childName -in @('User Data', 'EBWebView', 'EdgeWebView', 'CefCache', 'DDGWebView', 'MyCleanPC', 'Packages')) { continue }
+                if ($script:AppDataSweepSkipDescend -icontains $childName) { continue }
                 if (Test-JunkDirName $childName) {
                     if (Remove-DirectorySilent -LiteralPath $child -KeepContainer) { $cleared++ }
                 } elseif ($cur.Depth -lt 3) {
@@ -1385,6 +1315,7 @@ function Clear-RoamingAppCachesAllApps {
             foreach ($child in [System.IO.Directory]::EnumerateDirectories($cur.Path)) {
                 if (Test-SkipCleanPath $child) { continue }
                 $childName = [System.IO.Path]::GetFileName($child)
+                if ($script:AppDataSweepSkipDescend -icontains $childName) { continue }
                 if ($cacheSet.Contains($childName)) {
                     if (Remove-DirectorySilent -LiteralPath $child -KeepContainer) { $cleared++ }
                     continue
@@ -2197,8 +2128,6 @@ function Clear-AllInstalledBrowsers {
     & $Log "  Scanning PC for all installed browsers (registry, Start Menu, running apps, profile folders)..."
     $chromiumRoots = @(Find-ChromiumBrowserRoots)
     $geckoBrowsers = @(Find-GeckoBrowserProfileDirs)
-    $extraProcs = @($script:DiscoveredBrowserProcessNames)
-
     $count = @($chromiumRoots).Count + @($geckoBrowsers).Count
     $names = @($chromiumRoots | ForEach-Object { Get-BrowserLabelFromPath $_ }) +
              @($geckoBrowsers | ForEach-Object { Get-GeckoBrowserLabel $_.Name })
@@ -2211,8 +2140,7 @@ function Clear-AllInstalledBrowsers {
     }
 
     & $Log ("  Installed browsers to clean: {0}" -f ($names -join ', '))
-    & $Log "  Closing those browser processes (to unlock cache files)..."
-    Close-BrowserProcesses -Log $Log -ExtraProcessNames $extraProcs
+    & $Log "  Leaving running browser processes open; locked cache files will be skipped safely."
 
     & $Log ("  Found {0} profile location(s)." -f $count)
     & $Log "  Cleaning: cache, cookies, history/site data where safe (like Ctrl+Shift+Delete)."
@@ -2223,9 +2151,9 @@ function Clear-AllInstalledBrowsers {
         $started = Get-Date
         & $Log "  -> $label  ($root)"
         Clear-ChromiumBrowserCache $root
-        # PERF-FIX #17: Removed the N+1 re-count + conditional second Clean pass + second Close-BrowserProcesses.
-        # The retry pattern called Get-ChildItem per profile per cache dir, then re-called Close-BrowserProcesses
-        # (20+ Get-Process calls) and re-ran the full Clear-ChromiumBrowserCache for any browser with leftover files.
+        # PERF-FIX #17: Removed the N+1 re-count + conditional second Clean pass.
+        # The retry pattern called Get-ChildItem per profile per cache dir and
+        # re-ran the full Clear-ChromiumBrowserCache for any browser with leftover files.
         # Any genuinely-locked files are already handled by Remove-DirectorySilent's reboot-delete fallback.
         $secs = [int]((Get-Date) - $started).TotalSeconds
         & $Log "     done in ${secs}s"
@@ -2370,8 +2298,7 @@ function Invoke-MyCleanPCCore {
     # The old code dot-sourced ai-cache-cleaner → Safe-Cleanup-Engine → Invoke-SafeWindows10Cleanup,
     # which ran a full AI + browser clean pass, and THEN this function ran its own identical pass.
     # Every AI cache and browser cache was being cleaned TWICE per run. Removed the duplicate.
-    Close-AiToolProcesses -Log $Log
-    Close-BrowserProcesses -Log $Log
+    & $Log "  Leaving AI tools and browsers running; locked cache files will be skipped safely."
     Show-MyCleanPCNotice -Title "My Clean PC is cleaning caches" -Body (Get-MyCleanPCBusyMessage) -Log $Log
     $aiCleared = 0
     $aiTargets = @(Get-AiCacheTargetPaths)

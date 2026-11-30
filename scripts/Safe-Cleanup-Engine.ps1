@@ -110,7 +110,32 @@ $script:StrictForbiddenPatterns = @(
     "Program Files",
     "Program Files (x86)",
     "MachineGuid",
-    "formhistory.sqlite"
+    "formhistory.sqlite",
+    # IDE/AI appearance + state: never delete settings, themes, state DBs, or storage trees
+    "settings.json",
+    "keybindings.json",
+    "state.vscdb",
+    "state.vscdb.backup",
+    "storage.json",
+    "globalStorage",
+    "workspaceStorage",
+    "Backups",
+    "snippets",
+    "CachedConfigurations",
+    "CachedProfilesData",
+    "Local State",
+    "languagepacks.json",
+    "Partitions",
+    "WebStorage",
+    "SharedStorage",
+    "Local Storage",
+    "Session Storage",
+    "IndexedDB",
+    "ProjectWorkspaces",
+    "Workspaces",
+    "snapshots",
+    "process-monitor",
+    "ModularData"
 )
 
 # PERF-FIX #2: Pre-compile all forbidden-pattern regexes ONCE at load time.
@@ -137,9 +162,7 @@ $script:ApprovedCacheLeaves = @(
     "jumpListCache",
     "thumbnails",
     "CachedData",
-    "CachedConfigurations",
     "CachedExtensionVSIXs",
-    "CachedProfilesData",
     "optimization_guide_model_store",
     "INetCache",
     "IE",
@@ -280,25 +303,6 @@ function Get-RunningBrowserProcesses {
         }
     }
     return $running
-}
-
-function Close-TargetBrowsers {
-    param([hashtable]$RunningBrowsers)
-    foreach ($bName in $RunningBrowsers.Keys) {
-        Write-EngineLog "Requesting graceful closure of $bName..." "WARN"
-        $procs = $RunningBrowsers[$bName]
-        foreach ($p in $procs) {
-            try {
-                $null = $p.CloseMainWindow()
-            } catch {}
-        }
-        Start-Sleep -Seconds 2
-        $remaining = Get-Process -Name $script:BrowserProcessMap[$bName] -ErrorAction SilentlyContinue
-        if ($remaining -and $remaining.Count -gt 0) {
-            Write-EngineLog "Terminating lingering $bName processes..." "WARN"
-            $remaining | Stop-Process -Force -ErrorAction SilentlyContinue
-        }
-    }
 }
 
 # -----------------------------------------------------------------------------
@@ -483,9 +487,7 @@ function Get-SafeCleanupTargets {
         "Cache",
         "Cache\Cache_Data",
         "CachedData",
-        "CachedConfigurations",
         "CachedExtensionVSIXs",
-        "CachedProfilesData",
         "Code Cache\js",
         "Code Cache\wasm",
         "GPUCache",
@@ -508,12 +510,6 @@ function Get-SafeCleanupTargets {
         foreach ($name in $aiAppNames) {
             $appPath = Join-Path $root $name
             if (-not (Test-Path -LiteralPath $appPath)) { continue }
-
-            # Trae profile container (orphaned or empty container removal)
-            if ($name -match "^trae" -or $name -match "solo") {
-                Add-TargetHelper "Trae AI Cleanup" "Trae Profile ($rootName\$name)" $appPath $false $true $false
-                continue
-            }
 
             foreach ($sub in $aiCacheSubdirs) {
                 $targetPath = Join-Path $appPath $sub
@@ -539,7 +535,7 @@ function Get-SafeCleanupTargets {
     #     Paths: %APPDATA%\Antigravity IDE, %APPDATA%\Cursor, %APPDATA%\DEVIN,
     #            %APPDATA%\TRAE, %APPDATA%\WINDSURF, %APPDATA%\KIRO
     $dueCacheSubdirs = @(
-        "Cache", "Cache\Cache_Data", "CachedData", "CachedConfigurations", "CachedExtensionVSIXs",
+        "Cache", "Cache\Cache_Data", "CachedData", "CachedExtensionVSIXs",
         "Code Cache\js", "Code Cache\wasm", "GPUCache", "ShaderCache", "GrShaderCache",
         "DawnCache", "DawnWebGPUCache", "DawnGraphiteCache", "Crashpad\reports", "logs",
         "blob_storage", "Service Worker\CacheStorage", "Service Worker\ScriptCache", "sentry"
@@ -790,10 +786,9 @@ function Invoke-SafeWindows10Cleanup {
         $names = ($runningBrowsers.Keys -join ", ")
         Write-EngineLog "Active browser processes detected: $names" "WARN"
         if ($Clean -and $ForceCloseBrowsers) {
-            Close-TargetBrowsers -RunningBrowsers $runningBrowsers
-        } else {
-            Write-EngineLog "Running in safe non-destructive mode: Unlocked browser/app cache files will be cleaned; active/locked files are safely skipped." "INFO"
+            Write-EngineLog "-ForceCloseBrowsers is disabled for safety; running browsers are left open." "WARN"
         }
+        Write-EngineLog "Running in safe non-destructive mode: Unlocked browser/app cache files will be cleaned; active/locked files are safely skipped." "INFO"
     } else {
         Write-EngineLog "All supported browsers are currently closed. Caches can be cleaned fully." "SUCCESS"
     }

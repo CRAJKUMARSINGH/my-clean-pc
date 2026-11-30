@@ -21,7 +21,7 @@
       - Downloads, passwords (Login Data, key4.db), bookmarks, cookies NEVER touched
       - Java, Nitro PDF, Analysis Services (PF), Synaptics NEVER touched (kept per user)
       - Windows system dirs (System32, SysWOW64, registry, WinSxS manifests) NEVER touched
-      - Running processes from each target are stopped before deletion
+      - Running processes are never stopped; locked items are queued for deletion at next boot
       - Every deletion is measured and logged
 
 .PARAMETER WhatIf
@@ -104,10 +104,6 @@ function Unlock-Path([string]$Path) {
     $null = & icacls.exe  $Path /grant 'Administrators:(F)' /t /c /q 2>$null
     $null = & icacls.exe  $Path /grant 'Everyone:(F)'       /t /c /q 2>$null
     $null = & attrib.exe  -R -S -H $Path /s /d 2>$null
-    # Kill processes running from this path
-    Get-Process -ErrorAction SilentlyContinue | Where-Object {
-        try { $_.Path -and $_.Path.StartsWith($Path, [System.StringComparison]::OrdinalIgnoreCase) } catch { $false }
-    } | Stop-Process -Force -ErrorAction SilentlyContinue
 }
 
 function Remove-Target {

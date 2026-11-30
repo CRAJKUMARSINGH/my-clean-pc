@@ -36,22 +36,10 @@ Write-Host ""
 $edgeProcs = Get-Process -Name msedge -ErrorAction SilentlyContinue
 if ($edgeProcs) {
     Write-Host "  [WARNING] Microsoft Edge is currently running." -ForegroundColor Yellow
+    Write-Host "  This script never closes browsers. Close Edge manually, then run it again." -ForegroundColor Yellow
     Write-Host ""
-    $ans = Read-Host "  Close Edge now and proceed? (Y/N)"
-    if ($ans -notmatch '^y') {
-        Write-Host ""
-        Write-Host "  Cancelled. Close Edge manually and run this script again." -ForegroundColor Gray
-        Write-Host ""
-        exit 0
-    }
-
-    Write-Host ""
-    Write-Host "  Closing Edge browser..." -ForegroundColor Yellow
-    Stop-Process -Name msedge -Force -ErrorAction SilentlyContinue
-    Start-Sleep -Seconds 3
+    exit 0
 }
-
-Write-Host "  ✓ Edge is closed." -ForegroundColor Green
 
 # ────────────────────────────────────────────────────────────
 # Step 2: Locate Edge user data folders

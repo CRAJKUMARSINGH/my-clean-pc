@@ -13,7 +13,9 @@
     - Roaming application settings (%APPDATA%\Cursor, %APPDATA%\Windsurf, etc.) are NEVER touched.
     - Downloads folder is 100% PRESERVED and protected with strict path filters.
     - Windows Prefetch, Event Logs, and MachineGuid registry values are NEVER touched.
-    - Running browsers are safely detected; their caches are skipped if open to prevent corruption.
+    - Running browsers and AI tools are never closed; locked files are skipped if open.
+    - IDE appearance/theme state (settings.json, state.vscdb, globalStorage, workspaceStorage,
+      CachedConfigurations, CachedProfilesData, Local State, languagepacks.json) is NEVER touched.
 #>
 
 [CmdletBinding()]

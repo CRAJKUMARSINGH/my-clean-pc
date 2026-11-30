@@ -25,3 +25,17 @@ scripts/cleanup_log.txt
 node_modules/
 **/node_modules/
 
+# Secrets / credential exports - never commit plaintext passwords or keys
+**/*password*
+**/*credential*
+**/*secret*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+.env
+.env.*
+BrowserPasswordImport*/**
+CODE JUNCTION/
+/nul
+

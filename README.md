@@ -113,7 +113,7 @@ cd my-clean-pc
 - **Passwords & Vaults** — `Login Data`, `key4.db`, `logins.json`, credential stores are NEVER touched.
 - **Bookmarks & Favorites** — `Bookmarks`, `places.sqlite`, bookmarks HTML are NEVER touched.
 - **Browsing History** — `History`, `Visited Links`, `places.sqlite` are NEVER touched.
-- **App Settings** — `%APPDATA%\<AI IDE>\User`, `Backups`, and root config files (`Preferences`, `Local State`, `config.json`) are preserved by the Roaming deep-clean.
+- **App Settings & IDE Appearance** — `%APPDATA%\<AI IDE>\User`, `Backups`, root config files (`Preferences`, `Local State`, `config.json`), and appearance/theme state (`settings.json`, `state.vscdb`, `globalStorage`, `workspaceStorage`, `CachedConfigurations`, `CachedProfilesData`, `languagepacks.json`, storage partitions) are preserved by the Roaming deep-clean.
 - **Windows Prefetch & Event Logs** — Preserved for performance and diagnostics.
 - **Registry MachineGuid** — Off-limits to preserve Windows activation integrity.
 - **Windows Update Rollback** — `Windows.old` and restore points are NEVER deleted.
@@ -175,6 +175,7 @@ powershell -ExecutionPolicy Bypass -File uninstall.ps1
 
 | Time | Action |
 |------|--------|
+| 2026-11-30 | Session log auto-updated at 2026-11-30 12:07 via `session-log-12min` hook |
 | 2026-11-29 | Session log auto-updated at 2026-11-29 09:12 via `session-log-12min` hook |
 | 2026-11-28 | Session log auto-updated at 2026-11-28 07:00 via `session-log-12min` hook |
 | 2026-11-27 | Session log auto-updated at 2026-11-27 23:48 via `session-log-12min` hook |

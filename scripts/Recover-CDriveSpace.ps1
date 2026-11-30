@@ -253,7 +253,10 @@ if ($junkReport.Count -eq 0) {
 # ── AI IDE Roaming folders: deep clean ────────────────────────
 # Removes every cache/session/data folder inside each app's Roaming root.
 # PRESERVED: User (settings/keybindings/auth), Backups, cli/mcp (devin),
-# small root config files (Preferences, Local State, config.json, etc.).
+# IDE appearance/theme + state trees (globalStorage, workspaceStorage,
+# CachedConfigurations, CachedProfilesData, storage partitions, IndexedDB,
+# Local/Session Storage, WebStorage, snapshots, process-monitor, ModularData),
+# and small root config files (Preferences, Local State, config.json, etc.).
 Write-Step "Scanning AI IDE Roaming folders (Antigravity, Cursor, Kiro, Qoder, Replit, Trae, Devin, Windsurf)..."
 
 $aiRoamingApps = @(
@@ -263,9 +266,17 @@ $aiRoamingApps = @(
     'devin','Devin','DEVIN',
     'Windsurf','WINDSURF','windsurf'
 )
-$aiPreserveDirs = @('User','Backups','cli','mcp')
-$aiJunkFiles    = @('DIPS','DIPS-wal','SharedStorage','SharedStorage-wal',
-                    'code.lock','declarative_performance_observer.db',
+$aiPreserveDirs = @(
+    'User','Backups','cli','mcp',
+    'globalStorage','workspaceStorage','WorkspaceStorage',
+    'CachedConfigurations','CachedProfilesData','Partitions',
+    'IndexedDB','Local Storage','Session Storage','WebStorage','SharedStorage',
+    'ProjectWorkspaces','Workspaces','snapshots','process-monitor','ModularData',
+    'Network','databases','History','snippets','Preferences','Local State',
+    'EBWebView','EdgeWebView','CefCache','DDGWebView','MyCleanPC','Packages'
+)
+$aiJunkFiles    = @('DIPS','DIPS-wal',
+                    'declarative_performance_observer.db',
                     'aicoding-arms-rum-config.json')
 
 $aiSeen = @{}

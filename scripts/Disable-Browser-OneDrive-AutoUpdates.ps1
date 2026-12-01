@@ -5,6 +5,7 @@ param(
 
     [switch]$Quiet,
     [switch]$NoSelfElevate,
+    [switch]$ForceRestorePoint,
 
     [string]$RestorePointPath,
     [string]$LogPath
@@ -69,10 +70,18 @@ function Write-McpLog {
     try {
         $dir = Split-Path -Parent $LogPath
         if ($dir -and -not (Test-Path -LiteralPath $dir)) {
-            New-Item -ItemType Directory -Path $dir -Force | Out-Null
+            New-Item -ItemType Directory -Path $dir -Force -ErrorAction Stop | Out-Null
         }
-        Add-Content -LiteralPath $LogPath -Value $line -Encoding UTF8
-    } catch {}
+        Add-Content -LiteralPath $LogPath -Value $line -Encoding UTF8 -ErrorAction Stop
+    } catch {
+        try {
+            $altDir = Join-Path $env:LOCALAPPDATA 'MyCleanPC'
+            if (-not (Test-Path -LiteralPath $altDir)) {
+                New-Item -ItemType Directory -Path $altDir -Force -ErrorAction Stop | Out-Null
+            }
+            Add-Content -LiteralPath (Join-Path $altDir (Split-Path -Leaf $LogPath)) -Value $line -Encoding UTF8 -ErrorAction Stop
+        } catch {}
+    }
     if (-not $Quiet) { Write-Host $line }
 }
 
@@ -265,7 +274,9 @@ function Write-FirefoxDisablePolicies {
 }
 
 function Apply-DisableChanges {
-    Save-RestorePoint
+    if ($ForceRestorePoint -or -not (Test-Path -LiteralPath $RestorePointPath)) {
+        Save-RestorePoint
+    }
     Disable-TargetTasks
     Disable-TargetServices
     Remove-TargetRunEntries
@@ -400,6 +411,7 @@ if ((Test-IsAdmin -eq $false) -and ($Action -ne 'Status') -and (-not $NoSelfElev
     $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-Action', $Action)
     if ($Quiet) { $argList += '-Quiet' }
     $argList += '-NoSelfElevate'
+    if ($ForceRestorePoint) { $argList += '-ForceRestorePoint' }
     if ($RestorePointPath) { $argList += @('-RestorePointPath', "`"$RestorePointPath`"") }
     if ($LogPath) { $argList += @('-LogPath', "`"$LogPath`"") }
     Start-Process powershell.exe -ArgumentList ($argList -join ' ') -Verb RunAs -Wait

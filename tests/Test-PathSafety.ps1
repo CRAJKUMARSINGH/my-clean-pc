@@ -48,6 +48,8 @@ $cleanerScripts = @(
     'scripts\Startup-Cleaner.ps1',
     'scripts\startup-guard.ps1',
     'scripts\Disable-AutoStart-Updates.ps1',
+    'scripts\Disable-Browser-OneDrive-AutoUpdates.ps1',
+    'scripts\Update-Browser-OneDrive-Monthly.ps1',
     'scripts\start-on-demand.ps1'
 )
 
@@ -86,6 +88,18 @@ if ($coreText -match '(?s)\$script:AiCacheDirNames\s*=\s*@\((.*?)\)') {
 } else {
     Add-Failure 'scripts\clean-pc-core.ps1 : AiCacheDirNames block not found'
 }
+
+Assert-Match 'scripts\Disable-Browser-OneDrive-AutoUpdates.ps1' 'OneDrive \(Reporting\|Standalone\)' 'OneDrive updater coverage'
+Assert-Match 'scripts\Disable-Browser-OneDrive-AutoUpdates.ps1' 'Genspark.*Update|GensparkUpdate' 'Genspark updater coverage'
+Assert-Match 'scripts\Disable-Browser-OneDrive-AutoUpdates.ps1' 'YandexBrowserService|Update for Yandex' 'Yandex updater coverage'
+Assert-Match 'scripts\Disable-Browser-OneDrive-AutoUpdates.ps1' 'MozillaMaintenance|Firefox \(Background Update' 'Firefox updater coverage'
+Assert-Match 'scripts\Disable-Browser-OneDrive-AutoUpdates.ps1' 'BraveSoftwareUpdate|BraveUpdate' 'Brave updater coverage'
+Assert-Match 'scripts\Disable-Browser-OneDrive-AutoUpdates.ps1' 'VivaldiUpdate|Vivaldi.*Update' 'Vivaldi updater coverage'
+Assert-Match 'scripts\Disable-Browser-OneDrive-AutoUpdates.ps1' 'Opera.*(Autoupdate|Update)|Opera scheduled' 'Opera updater coverage'
+Assert-Match 'scripts\Disable-Browser-OneDrive-AutoUpdates.ps1' 'MicrosoftEdge.*Update|EdgeUpdate' 'Edge updater coverage'
+Assert-Match 'scripts\Update-Browser-OneDrive-Monthly.ps1' 'winget' 'winget monthly updates'
+Assert-Match 'scripts\Update-Browser-OneDrive-Monthly.ps1' 'Microsoft\.OneDrive' 'OneDrive monthly update'
+Assert-Match 'scripts\Update-Browser-OneDrive-Monthly.ps1' 'GensparkUpdateOnDemand|GensparkUpdate' 'Genspark monthly updater'
 
 if ($failures.Count -gt 0) {
     Write-Error ($failures -join "`n")

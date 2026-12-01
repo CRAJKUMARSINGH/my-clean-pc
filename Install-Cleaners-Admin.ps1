@@ -48,6 +48,12 @@ if (Test-Path (Join-Path $ScriptsDir "start-on-demand.ps1")) {
 if (Test-Path (Join-Path $ScriptsDir "create-startup-guard-task.ps1")) {
     Copy-Item -Force (Join-Path $ScriptsDir "create-startup-guard-task.ps1") (Join-Path $InstallDir "create-startup-guard-task.ps1")
 }
+if (Test-Path (Join-Path $ScriptsDir "Disable-Browser-OneDrive-AutoUpdates.ps1")) {
+    Copy-Item -Force (Join-Path $ScriptsDir "Disable-Browser-OneDrive-AutoUpdates.ps1") (Join-Path $InstallDir "Disable-Browser-OneDrive-AutoUpdates.ps1")
+}
+if (Test-Path (Join-Path $ScriptsDir "Update-Browser-OneDrive-Monthly.ps1")) {
+    Copy-Item -Force (Join-Path $ScriptsDir "Update-Browser-OneDrive-Monthly.ps1") (Join-Path $InstallDir "Update-Browser-OneDrive-Monthly.ps1")
+}
 
 # Create task principals before registering any tasks.
 # Frequent cache cleaning only needs the interactive user token; requiring
@@ -145,6 +151,21 @@ if ($installWeekly) {
         $tr2 = "powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$Task2Script`""
         & schtasks.exe /Create /TN $Task2Name /TR $tr2 /SC WEEKLY /D MON /ST 09:00 /RU $currentUser /RL HIGHEST /F | Out-Null
     }
+}
+
+# --- Browser/OneDrive update controls ---
+if ($isAdmin) {
+    Write-Host "3a. Installing browser/OneDrive update controls..." -ForegroundColor Cyan
+    $disableUpdates = Join-Path $InstallDir "Disable-Browser-OneDrive-AutoUpdates.ps1"
+    $monthlyUpdates = Join-Path $InstallDir "Update-Browser-OneDrive-Monthly.ps1"
+    if (Test-Path $disableUpdates) {
+        & $disableUpdates -Action InstallGuard -Quiet
+    }
+    if (Test-Path $monthlyUpdates) {
+        & $monthlyUpdates -Action InstallTask -Quiet
+    }
+} else {
+    Write-Host "3a. Browser/OneDrive update scripts copied; scheduled controls skipped (requires admin)." -ForegroundColor Yellow
 }
 
 # --- VERIFICATION ---

@@ -44,6 +44,8 @@ cd my-clean-pc
 | `MyCleanPC-Weekly` | Every Monday 9:00 AM | Full cleanup via `clean-pc-core.ps1`. |
 | `MyCleanPC-SpaceRecovery` | Every 10 days at 3:00 AM | C: drive space recovery (temp, caches, AI IDE Roaming deep-clean). Runs as SYSTEM. |
 | `MyCleanPC-SessionLog-12Min` | Every 12 minutes | Updates `creat.md` and this README's session log. |
+| `MyCleanPC-NoBrowserOneDriveAutoUpdates` | At logon + daily 09:15 | Re-disables browser/OneDrive updater tasks, services, and startup entries. |
+| `MyCleanPC-Browser-OneDrive-MonthlyUpdate` | Monthly (default 1st, 10:00 AM) | Runs winget/updater updates once per month, then re-disables auto-updaters. |
 
 ---
 
@@ -86,6 +88,8 @@ cd my-clean-pc
 | `Recover-CDriveSpace.ps1` | Admin space recovery: adds Windows Update cache, DISM cleanup, uninstall menu, large-file scan. |
 | `Master-PC-Cleanup.ps1` | One-shot deep cleaner: user profile dot-folders, Program Files stubs, ProgramData, Windows junk. |
 | `Disable-AutoStart-Updates.ps1` | Disables browser/updater/VPN autostart entries. |
+| `Disable-Browser-OneDrive-AutoUpdates.ps1` | Disables browser/OneDrive updater tasks, services, Run entries, and Firefox policies; optional guard task. |
+| `Update-Browser-OneDrive-Monthly.ps1` | Monthly controlled updates via winget/updater executables; installs the monthly scheduled task. |
 | `Fix-Edge-Passkey-Issue.ps1` | Repairs Windows Hello / passkey sign-in issues in Edge. |
 | `Startup-Cleaner.ps1` | Startup entries cleaner. |
 | `startup-guard.ps1` | On-demand startup enforcer for AnyDesk + Bentley stack. |
@@ -175,7 +179,8 @@ powershell -ExecutionPolicy Bypass -File uninstall.ps1
 
 | Time | Action |
 |------|--------|
-| 2026-11-30 | Session log auto-updated at 2026-11-30 18:55 via `session-log-12min` hook |
+| 2026-12-01 | Session log auto-updated at 2026-12-01 08:55 via `session-log-12min` hook |
+| 2026-11-30 | Session log auto-updated at 2026-11-30 20:31 via `session-log-12min` hook |
 | 2026-11-29 | Session log auto-updated at 2026-11-29 09:12 via `session-log-12min` hook |
 | 2026-11-28 | Session log auto-updated at 2026-11-28 07:00 via `session-log-12min` hook |
 | 2026-11-27 | Session log auto-updated at 2026-11-27 23:48 via `session-log-12min` hook |

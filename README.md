@@ -42,7 +42,7 @@ cd my-clean-pc
 | `MyCleanPC-7Min` | Every 7 minutes | Hidden AI-tool & browser cache cleaning; never closes running apps. |
 | `MyCleanPC-24Min` | Every 24 minutes | Same engine, alternate interval option. |
 | `MyCleanPC-Weekly` | Every Monday 9:00 AM | Full cleanup via `clean-pc-core.ps1`. |
-| `MyCleanPC-SpaceRecovery` | Every 10 days at 3:00 AM | C: drive space recovery (temp, caches, AI IDE Roaming deep-clean). Runs as SYSTEM. |
+| `MyCleanPC-SpaceRecovery` | Every 10 days at 3:00 AM | C: drive space recovery (temp, caches, AI IDE Roaming deep-clean). Runs as the installing user (S4U/interactive) so the correct profile is cleaned. Installed automatically by `Install-Cleaners-Admin.ps1`. |
 | `MyCleanPC-SessionLog-12Min` | Every 12 minutes | Updates `creat.md` and this README's session log. |
 | `MyCleanPC-NoBrowserOneDriveAutoUpdates` | At logon + daily 09:15 | Re-disables browser/OneDrive updater tasks, services, and startup entries. |
 | `MyCleanPC-Browser-OneDrive-MonthlyUpdate` | Monthly (default 1st, 10:00 AM) | Runs winget/updater updates once per month, then re-disables auto-updaters. |
@@ -179,7 +179,8 @@ powershell -ExecutionPolicy Bypass -File uninstall.ps1
 
 | Time | Action |
 |------|--------|
-| 2026-12-01 | Session log auto-updated at 2026-12-01 09:07 via `session-log-12min` hook |
+| 2026-12-03 | Session log auto-updated at 2026-12-03 20:31 via `session-log-12min` hook |
+| 2026-12-01 | Session log auto-updated at 2026-12-01 22:31 via `session-log-12min` hook |
 | 2026-11-30 | Session log auto-updated at 2026-11-30 20:31 via `session-log-12min` hook |
 | 2026-11-29 | Session log auto-updated at 2026-11-29 09:12 via `session-log-12min` hook |
 | 2026-11-28 | Session log auto-updated at 2026-11-28 07:00 via `session-log-12min` hook |

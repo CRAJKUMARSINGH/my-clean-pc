@@ -1,4 +1,3 @@
-#Requires -RunAsAdministrator
 <#
 .SYNOPSIS
     Installs a Windows Scheduled Task to run space recovery every 10 days
@@ -11,16 +10,26 @@
     - Cleans temp files, caches, and junk automatically
 
 .HOW TO RUN
-    Right-click PowerShell → Run as Administrator, then:
+    Right-click PowerShell, then:
         Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-        & "C:\Users\Rajkumar\my-clean-pc\Install-SpaceRecovery-Schedule.ps1"
+        & ".\Install-SpaceRecovery-Schedule.ps1"
 #>
 
 $ErrorActionPreference = 'Stop'
 
 $taskName    = 'MyCleanPC-SpaceRecovery'
 $description = 'Automatic C: drive space recovery - runs every 10 days to clean temp files, caches, and junk'
-$scriptPath  = 'C:\Users\Rajkumar\my-clean-pc\scripts\Recover-CDriveSpace-User.ps1'
+
+# Prefer the installed copy so the task works on any PC, not just this repo path.
+$installScript = Join-Path $env:LOCALAPPDATA 'MyCleanPC\Recover-CDriveSpace-User.ps1'
+$repoScript    = Join-Path $PSScriptRoot 'scripts\Recover-CDriveSpace-User.ps1'
+if (Test-Path -LiteralPath $installScript) {
+    $scriptPath = $installScript
+} elseif (Test-Path -LiteralPath $repoScript) {
+    $scriptPath = $repoScript
+} else {
+    $scriptPath = $null
+}
 
 Write-Host ""
 Write-Host "═══════════════════════════════════════════════════════════" -ForegroundColor Cyan
@@ -32,7 +41,7 @@ Write-Host ""
 # Step 1: Verify script exists
 # ────────────────────────────────────────────────────────────
 
-if (-not (Test-Path -LiteralPath $scriptPath)) {
+if (-not $scriptPath -or -not (Test-Path -LiteralPath $scriptPath)) {
     Write-Host "  [ERROR] Script not found at:" -ForegroundColor Red
     Write-Host "          $scriptPath" -ForegroundColor Yellow
     Write-Host ""
@@ -76,21 +85,42 @@ $settings = New-ScheduledTaskSettingsSet `
     -DontStopOnIdleEnd `
     -ExecutionTimeLimit (New-TimeSpan -Hours 2)
 
-# Principal: Run with highest privileges (SYSTEM account to access all temp folders)
+# Principal: run as the current user (S4U) so %APPDATA%/%LOCALAPPDATA% point at
+# the real user profile. Running as SYSTEM would clean the wrong profile.
+$currentUser = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
 $principal = New-ScheduledTaskPrincipal `
-    -UserId 'SYSTEM' `
-    -LogonType ServiceAccount `
-    -RunLevel Highest
+    -UserId $currentUser `
+    -LogonType S4U `
+    -RunLevel Limited
+$interactivePrincipal = New-ScheduledTaskPrincipal `
+    -UserId $currentUser `
+    -LogonType Interactive `
+    -RunLevel Limited
 
-# Register the task
-Register-ScheduledTask `
-    -TaskName $taskName `
-    -Description $description `
-    -Action $action `
-    -Trigger $trigger `
-    -Settings $settings `
-    -Principal $principal `
-    -Force | Out-Null
+# Register the task - prefer S4U (runs whether or not the user is logged on);
+# fall back to Interactive when unelevated registration of S4U is denied.
+$registered = $false
+try {
+    Register-ScheduledTask `
+        -TaskName $taskName `
+        -Description $description `
+        -Action $action `
+        -Trigger $trigger `
+        -Settings $settings `
+        -Principal $principal `
+        -Force -ErrorAction Stop | Out-Null
+    $registered = $true
+} catch {
+    Register-ScheduledTask `
+        -TaskName $taskName `
+        -Description $description `
+        -Action $action `
+        -Trigger $trigger `
+        -Settings $settings `
+        -Principal $interactivePrincipal `
+        -Force -ErrorAction Stop | Out-Null
+    $registered = $true
+}
 
 Write-Host "  ✓ Task created: '$taskName'" -ForegroundColor Green
 

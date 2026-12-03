@@ -479,7 +479,8 @@ function Get-SafeCleanupTargets {
         # Cursor IDE
         "Cursor", "cursor",
         # Other AI/Dev tools
-        "Qoder", "qoder", "Warp", "warp",
+        "Qoder", "qoder", "Qoder IDE", "qoder ide", "Replit", "replit",
+        "Warp", "warp",
         "Genspark", "GensparkSoftware", "Code"
     )
 
@@ -546,7 +547,9 @@ function Get-SafeCleanupTargets {
         @{ Name = "DEVIN";           FolderNames = @("DEVIN", "Devin", "devin") },
         @{ Name = "TRAE";            FolderNames = @("TRAE", "Trae", "trae", "TRAE SOLO", "Trae Solo") },
         @{ Name = "WINDSURF";        FolderNames = @("WINDSURF", "Windsurf", "windsurf") },
-        @{ Name = "KIRO";            FolderNames = @("KIRO", "Kiro", "kiro") }
+        @{ Name = "KIRO";            FolderNames = @("KIRO", "Kiro", "kiro") },
+        @{ Name = "Qoder";           FolderNames = @("Qoder", "qoder", "Qoder IDE", "qoder ide", "QoderIDE") },
+        @{ Name = "Replit";          FolderNames = @("Replit", "replit") }
     )
     foreach ($dueApp in $dueTasksRoamingApps) {
         foreach ($folderName in $dueApp.FolderNames) {

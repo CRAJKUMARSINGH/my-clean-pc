@@ -393,7 +393,8 @@ if ($recov -gt 0) {
 Write-Host ""
 Write-Host "  For DEEPER cleanup (Windows Update / DISM / system temp):" -ForegroundColor Cyan
 Write-Host "  Run as Administrator:" -ForegroundColor White
-Write-Host '    & "C:\Users\Rajkumar\my-clean-pc\scripts\Recover-CDriveSpace.ps1"' -ForegroundColor Yellow
+$recoverAdminPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot 'Recover-CDriveSpace.ps1' } else { 'Recover-CDriveSpace.ps1' }
+Write-Host "    & `"$recoverAdminPath`"" -ForegroundColor Yellow
 Write-Host ""
 Write-Host "  Quick built-in Windows cleaner (run as Admin):" -ForegroundColor Cyan
 Write-Host "    cleanmgr /sageset:99   then   cleanmgr /sagerun:99" -ForegroundColor Yellow

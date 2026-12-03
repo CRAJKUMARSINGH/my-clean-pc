@@ -54,6 +54,12 @@ if (Test-Path (Join-Path $ScriptsDir "Disable-Browser-OneDrive-AutoUpdates.ps1")
 if (Test-Path (Join-Path $ScriptsDir "Update-Browser-OneDrive-Monthly.ps1")) {
     Copy-Item -Force (Join-Path $ScriptsDir "Update-Browser-OneDrive-Monthly.ps1") (Join-Path $InstallDir "Update-Browser-OneDrive-Monthly.ps1")
 }
+if (Test-Path (Join-Path $ScriptsDir "Recover-CDriveSpace-User.ps1")) {
+    Copy-Item -Force (Join-Path $ScriptsDir "Recover-CDriveSpace-User.ps1") (Join-Path $InstallDir "Recover-CDriveSpace-User.ps1")
+}
+if (Test-Path (Join-Path $ScriptsDir "Recover-CDriveSpace.ps1")) {
+    Copy-Item -Force (Join-Path $ScriptsDir "Recover-CDriveSpace.ps1") (Join-Path $InstallDir "Recover-CDriveSpace.ps1")
+}
 
 # Create task principals before registering any tasks.
 # Frequent cache cleaning only needs the interactive user token; requiring
@@ -61,6 +67,7 @@ if (Test-Path (Join-Path $ScriptsDir "Update-Browser-OneDrive-Monthly.ps1")) {
 $currentUser = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
 $userPrincipal = New-ScheduledTaskPrincipal -UserId $currentUser -LogonType Interactive -RunLevel Limited
 $adminPrincipal = New-ScheduledTaskPrincipal -UserId $currentUser -LogonType Interactive -RunLevel Highest
+$s4uPrincipal = New-ScheduledTaskPrincipal -UserId $currentUser -LogonType S4U -RunLevel Limited
 
 # Register session-log 12-minute update task
 $sessionLogScript = Join-Path $RepoRoot ".kiro\hooks\update-session-log.ps1"
@@ -153,6 +160,35 @@ if ($installWeekly) {
     }
 }
 
+# --- TASK 2B: Space Recovery (every 10 days, user context) ---
+$srScript = Join-Path $InstallDir "Recover-CDriveSpace-User.ps1"
+if (Test-Path $srScript) {
+    Write-Host "3. Registering Task: MyCleanPC-SpaceRecovery (Runs every 10 days at 3:00 AM)..." -ForegroundColor Cyan
+    $srTaskName   = "MyCleanPC-SpaceRecovery"
+    $srAction     = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$srScript`""
+    $srTrigger    = New-ScheduledTaskTrigger -Daily -At "03:00AM" -DaysInterval 10
+    $srSettings   = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Hours 2) -MultipleInstances IgnoreNew -StartWhenAvailable -DontStopIfGoingOnBatteries -AllowStartIfOnBatteries -Priority 7
+
+    Unregister-ScheduledTask -TaskName $srTaskName -Confirm:$false -ErrorAction SilentlyContinue
+    $srRegistered = $false
+    try {
+        Register-ScheduledTask -TaskName $srTaskName -Action $srAction -Trigger $srTrigger -Settings $srSettings -Principal $s4uPrincipal -Force -ErrorAction Stop | Out-Null
+        $srRegistered = $true
+        Write-Host "  MyCleanPC-SpaceRecovery registered (User: $currentUser S4U, every 10 days 03:00)." -ForegroundColor Green
+    } catch {
+        try {
+            Register-ScheduledTask -TaskName $srTaskName -Action $srAction -Trigger $srTrigger -Settings $srSettings -Principal $userPrincipal -Force -ErrorAction Stop | Out-Null
+            $srRegistered = $true
+            Write-Host "  MyCleanPC-SpaceRecovery registered (User: $currentUser interactive, every 10 days 03:00)." -ForegroundColor Green
+        } catch {
+            Write-Host "  Warning: Could not register space recovery task: $_" -ForegroundColor Yellow
+        }
+    }
+    if (-not $srRegistered) { Write-Host "  MyCleanPC-SpaceRecovery not registered." -ForegroundColor Yellow }
+} else {
+    Write-Host "3. Space recovery script missing; MyCleanPC-SpaceRecovery not registered." -ForegroundColor Yellow
+}
+
 # --- Browser/OneDrive update controls ---
 if ($isAdmin) {
     Write-Host "3a. Installing browser/OneDrive update controls..." -ForegroundColor Cyan
@@ -174,6 +210,7 @@ $t7  = Get-ScheduledTask -TaskName "MyCleanPC-7Min"      -ErrorAction SilentlyCo
 $t1  = Get-ScheduledTask -TaskName "MyCleanPC-24Min"     -ErrorAction SilentlyContinue
 $t2  = Get-ScheduledTask -TaskName "MyCleanPC-Weekly"    -ErrorAction SilentlyContinue
 $tsl = Get-ScheduledTask -TaskName "MyCleanPC-SessionLog-12Min" -ErrorAction SilentlyContinue
+$tsr = Get-ScheduledTask -TaskName "MyCleanPC-SpaceRecovery" -ErrorAction SilentlyContinue
 
 Write-Host ""
 Write-Host "====================================================" -ForegroundColor Green
@@ -183,6 +220,7 @@ if ($t7)  { Write-Host " Task: MyCleanPC-7Min             -> Every 7 Minutes [St
 if ($t1)  { Write-Host " Task: MyCleanPC-24Min            -> Every 24 Minutes [State: $($t1.State)]" -ForegroundColor White }
 if ($t2)  { Write-Host " Task: MyCleanPC-Weekly           -> Every Week [State: $($t2.State)]" -ForegroundColor White }
 if ($tsl) { Write-Host " Task: MyCleanPC-SessionLog-12Min -> Every 12 Min [State: $($tsl.State)]" -ForegroundColor White }
+if ($tsr) { Write-Host " Task: MyCleanPC-SpaceRecovery     -> Every 10 Days 03:00 [State: $($tsr.State)]" -ForegroundColor White }
 Write-Host " Mode: Silent background execution when PC is ON" -ForegroundColor White
 Write-Host "====================================================" -ForegroundColor Green
 Write-Host ""

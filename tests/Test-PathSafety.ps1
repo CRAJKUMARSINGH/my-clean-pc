@@ -101,6 +101,21 @@ Assert-Match 'scripts\Update-Browser-OneDrive-Monthly.ps1' 'winget' 'winget mont
 Assert-Match 'scripts\Update-Browser-OneDrive-Monthly.ps1' 'Microsoft\.OneDrive' 'OneDrive monthly update'
 Assert-Match 'scripts\Update-Browser-OneDrive-Monthly.ps1' 'GensparkUpdateOnDemand|GensparkUpdate' 'Genspark monthly updater'
 
+# AI IDE Roaming coverage must include every requested app on all PCs.
+Assert-Match 'scripts\Safe-Cleanup-Engine.ps1' 'Qoder IDE' 'Qoder IDE app coverage'
+Assert-Match 'scripts\Safe-Cleanup-Engine.ps1' 'Replit' 'Replit app coverage'
+Assert-Match 'scripts\Safe-Cleanup-Engine.ps1' 'Cursor' 'Cursor app coverage'
+Assert-Match 'scripts\Safe-Cleanup-Engine.ps1' 'Kiro' 'Kiro app coverage'
+Assert-Match 'scripts\Safe-Cleanup-Engine.ps1' 'Trae' 'Trae app coverage'
+Assert-Match 'scripts\Recover-CDriveSpace-User.ps1' 'Qoder' 'Recover Qoder coverage'
+Assert-Match 'scripts\Recover-CDriveSpace-User.ps1' 'Replit' 'Recover Replit coverage'
+
+# Space recovery must be installed by the universal installer and run in user context.
+Assert-Match 'Install-Cleaners-Admin.ps1' 'MyCleanPC-SpaceRecovery' 'space recovery task install'
+Assert-Match 'Install-Cleaners-Admin.ps1' 'Recover-CDriveSpace-User\.ps1' 'space recovery script copy'
+Assert-Match 'Install-SpaceRecovery-Schedule.ps1' 'S4U' 'space recovery user context'
+Assert-NoMatch 'Install-SpaceRecovery-Schedule.ps1' 'C:\\Users\\Rajkumar' 'hardcoded user path'
+
 if ($failures.Count -gt 0) {
     Write-Error ($failures -join "`n")
     exit 1

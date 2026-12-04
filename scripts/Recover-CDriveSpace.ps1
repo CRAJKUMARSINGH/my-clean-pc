@@ -8,7 +8,7 @@
 .HOW TO RUN
     Right-click PowerShell → Run as Administrator, then:
         Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-        & "C:\Users\Rajkumar\my-clean-pc\scripts\Recover-CDriveSpace.ps1"
+        powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Recover-CDriveSpace.ps1
 
     Flags:
         -AutoCleanJunk      Clean junk/temp automatically (no prompt for junk phase)

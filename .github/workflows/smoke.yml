@@ -1,0 +1,25 @@
+name: smoke
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  smoke:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run smoke tests
+        shell: pwsh
+        run: ./tests/Test-Smoke.ps1
+
+      - name: Upload logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-logs
+          path: |
+            **/*_log.txt
+            **/*.log
+          if-no-files-found: ignore

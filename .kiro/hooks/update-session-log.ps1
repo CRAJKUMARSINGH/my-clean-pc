@@ -4,7 +4,7 @@
 # section into README.md.
 
 param(
-    [string]$RepoRoot = "C:\Users\Rajkumar\my-clean-pc"
+    [string]$RepoRoot = (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent)
 )
 
 $ErrorActionPreference = "SilentlyContinue"

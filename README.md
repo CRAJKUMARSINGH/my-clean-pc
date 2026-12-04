@@ -161,6 +161,19 @@ Use `-Target AnyDesk` or `-Target Bentley` to scope it, and `-Hard` to set servi
 
 ---
 
+## Testing
+
+Non-destructive smoke and safety checks (no cleanup is performed):
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tests\Test-PathSafety.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tests\Test-Smoke.ps1
+```
+
+`tests\Test-Smoke.ps1` also runs on every push/PR via `.github/workflows/smoke.yml` (Windows runner): PowerShell syntax check, safety regression, portability (no hardcoded user paths), uninstall task coverage, and repo hygiene.
+
+---
+
 ## How to Uninstall
 
 ```powershell
@@ -179,7 +192,8 @@ powershell -ExecutionPolicy Bypass -File uninstall.ps1
 
 | Time | Action |
 |------|--------|
-| 2026-12-03 | Session log auto-updated at 2026-12-03 20:31 via `session-log-12min` hook |
+| 2026-12-04 | Session log auto-updated at 2026-12-04 09:07 via `session-log-12min` hook |
+| 2026-12-03 | Session log auto-updated at 2026-12-03 23:07 via `session-log-12min` hook |
 | 2026-12-01 | Session log auto-updated at 2026-12-01 22:31 via `session-log-12min` hook |
 | 2026-11-30 | Session log auto-updated at 2026-11-30 20:31 via `session-log-12min` hook |
 | 2026-11-29 | Session log auto-updated at 2026-11-29 09:12 via `session-log-12min` hook |

@@ -10,7 +10,18 @@ if (-not $isAdmin) {
     exit
 }
 
-$taskNames = @("MyCleanPC-7Min", "MyCleanPC-24Min", "MyCleanPC-Weekly", "MyCleanPC-AI-Cache", "24-Silent-Cleaner", "MyCleanPC")
+$taskNames = @(
+    "MyCleanPC-7Min",
+    "MyCleanPC-24Min",
+    "MyCleanPC-Weekly",
+    "MyCleanPC-AI-Cache",
+    "MyCleanPC-SessionLog-12Min",
+    "MyCleanPC-SpaceRecovery",
+    "MyCleanPC-Browser-OneDrive-MonthlyUpdate",
+    "MyCleanPC-NoBrowserOneDriveAutoUpdates",
+    "24-Silent-Cleaner",
+    "MyCleanPC"
+)
 foreach ($t in $taskNames) {
     Unregister-ScheduledTask -TaskName $t -Confirm:$false -ErrorAction SilentlyContinue
 }

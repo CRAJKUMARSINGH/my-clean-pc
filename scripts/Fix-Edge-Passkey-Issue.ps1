@@ -11,7 +11,7 @@
 .HOW TO RUN
     Close Microsoft Edge completely, then:
         Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-        & "C:\Users\Rajkumar\my-clean-pc\scripts\Fix-Edge-Passkey-Issue.ps1"
+        powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Fix-Edge-Passkey-Issue.ps1
 #>
 
 $ErrorActionPreference = 'SilentlyContinue'

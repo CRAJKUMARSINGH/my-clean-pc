@@ -1148,6 +1148,55 @@ function Remove-SafePath {
     return $false
 }
 
+function Clear-SafeTempTreeAged {
+    # Age-guarded temp clean: deletes only files older than $MinAgeMinutes.
+    # Protects in-progress downloads/installers (e.g. Kiro -> %TEMP%\kiro-stable-user-x64)
+    # from the weekly bulk temp sweep. Recent files and their parent dirs survive.
+    param([string]$Root, [int]$MinAgeMinutes)
+    $cutoff = (Get-Date).AddMinutes(-$MinAgeMinutes)
+    $removed = 0
+    $fileList = New-Object System.Collections.Generic.List[System.IO.FileInfo]
+    $dirList  = New-Object System.Collections.Generic.List[string]
+    try {
+        foreach ($fp in [System.IO.Directory]::EnumerateFiles($Root, '*', [System.IO.SearchOption]::AllDirectories)) {
+            try { $fileList.Add([System.IO.FileInfo]::new($fp)) } catch {}
+        }
+        foreach ($dp in [System.IO.Directory]::EnumerateDirectories($Root, '*', [System.IO.SearchOption]::AllDirectories)) {
+            $dirList.Add($dp)
+        }
+    } catch {}
+
+    foreach ($file in ($fileList | Sort-Object { $_.FullName.Length } -Descending)) {
+        try {
+            if ($file.LastWriteTime -gt $cutoff) { continue }
+        } catch { continue }
+        if (Test-SkipCleanPath $file.FullName) { continue }
+        try {
+            [System.IO.File]::SetAttributes($file.FullName, [System.IO.FileAttributes]::Normal)
+            [System.IO.File]::Delete($file.FullName)
+            if (-not [System.IO.File]::Exists($file.FullName)) { $removed++ }
+        } catch {}
+    }
+
+    foreach ($dp in ($dirList | Sort-Object { $_.Length } -Descending)) {
+        try {
+            if ([System.IO.Directory]::GetFileSystemEntries($dp).Length -eq 0) {
+                [System.IO.Directory]::Delete($dp, $false)
+            }
+        } catch {}
+    }
+
+    # Register only OLD locked remnants for next-boot delete; never recent/active files.
+    foreach ($item in @(Get-ChildItem -LiteralPath $Root -Force -ErrorAction SilentlyContinue)) {
+        if (Test-SkipCleanPath $item.FullName) { continue }
+        $lw = $null
+        try { $lw = $item.LastWriteTime } catch {}
+        if ($lw -and $lw -gt $cutoff) { continue }
+        Register-DeleteOnReboot -LiteralPath $item.FullName
+    }
+    return $removed
+}
+
 function Clear-SafeTempTree {
     # PERF-FIX #11: Reduced from 4 sequential passes to 2.
     # Stage 1: del /f/s/q clears everything unlocked in one cmd.exe pass (fastest).
@@ -1158,12 +1207,18 @@ function Clear-SafeTempTree {
     # Stages 2 and 3 from the old code (item-by-item rd/del then robocopy sweep)
     # were nearly always no-ops because Stage 1 had already cleared everything unlocked.
     # They added 2–3 extra Get-ChildItem enumerations of the same tree for every temp root.
-    param([string]$RootPath)
+    param([string]$RootPath, [int]$MinAgeMinutes = 0)
     # Accept both raw "%VAR%" strings and already-expanded paths without double-expanding.
     $root = if ($RootPath -match '%') { [System.Environment]::ExpandEnvironmentVariables($RootPath) } else { $RootPath }
     if (-not (Test-Path $root)) { return 0 }
     $key = ([System.IO.Path]::GetFullPath($root)).TrimEnd('\').ToLowerInvariant()
     if ($script:ProcessedTempRoots.ContainsKey($key)) { return $script:ProcessedTempRoots[$key] }
+
+    if ($MinAgeMinutes -gt 0) {
+        $agedRemoved = Clear-SafeTempTreeAged -Root $root -MinAgeMinutes $MinAgeMinutes
+        $script:ProcessedTempRoots[$key] = $agedRemoved
+        return $agedRemoved
+    }
 
     $before = @(Get-ChildItem -LiteralPath $root -Force -ErrorAction SilentlyContinue).Count
 
@@ -1234,10 +1289,12 @@ function Clear-RigorousTempLocations {
         "%LOCALAPPDATA%\Microsoft\Windows\WebCache",
         "%LOCALAPPDATA%\Microsoft\Windows\Burn\Burn"
     )
+    $tempRoots = @("%TEMP%", "%LOCALAPPDATA%\Temp", "C:\Windows\Temp")
     foreach ($raw in $fixed) {
         $p = [System.Environment]::ExpandEnvironmentVariables($raw)
         if (Test-Path $p) {
-            Clear-SafeTempTree $p | Out-Null
+            $age = if ($tempRoots -contains $raw) { 60 } else { 0 }
+            Clear-SafeTempTree $p -MinAgeMinutes $age | Out-Null
             & $OnItem $p
         }
     }

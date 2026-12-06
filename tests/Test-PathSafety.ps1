@@ -116,6 +116,10 @@ Assert-Match 'Install-Cleaners-Admin.ps1' 'Recover-CDriveSpace-User\.ps1' 'space
 Assert-Match 'Install-SpaceRecovery-Schedule.ps1' 'S4U' 'space recovery user context'
 Assert-NoMatch 'Install-SpaceRecovery-Schedule.ps1' 'C:\\Users\\Rajkumar' 'hardcoded user path'
 
+# Temp cleaning must not delete files modified in the last 60 minutes (protects in-progress app updates like Kiro).
+Assert-Match 'scripts\Safe-Cleanup-Engine.ps1' 'TEMP-GUARD' 'temp recent-file guard'
+Assert-Match 'scripts\Safe-Cleanup-Engine.ps1' 'AddMinutes\(-60\)' 'temp 60-minute cutoff'
+
 if ($failures.Count -gt 0) {
     Write-Error ($failures -join "`n")
     exit 1

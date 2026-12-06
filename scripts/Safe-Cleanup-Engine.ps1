@@ -646,6 +646,18 @@ function Invoke-SafeDirectoryClean {
         Status        = "Success"
     }
 
+    # TEMP-GUARD: Inside temp roots, never delete files modified in the last
+    # 60 minutes. App updaters (e.g. Kiro -> %TEMP%\kiro-stable-user-x64) and
+    # other tools download/install through temp; an age-blind clean breaks them
+    # mid-download (ENOENT scandir / ERR_CONNECTION_RESET retries).
+    $normCleanPath = ''
+    try { $normCleanPath = [System.IO.Path]::GetFullPath($path).TrimEnd('\') } catch {}
+    $isTempRoot = $false
+    foreach ($tr in $script:TempRootNorms) {
+        if ($normCleanPath -ieq $tr) { $isTempRoot = $true; break }
+    }
+    $tempCutoff = (Get-Date).AddMinutes(-60)
+
     if (-not (Test-PathSafety -Path $path)) {
         $result.Status = "Aborted: Safety check failed"
         Write-EngineLog "BLOCKED by safety engine: $path" "ERROR"
@@ -678,6 +690,11 @@ function Invoke-SafeDirectoryClean {
         foreach ($file in $files) {
             # Per-file safety guard: only check files that share a forbidden fragment (fast pre-screen)
             $fullName = $file.FullName
+            if ($isTempRoot) {
+                try {
+                    if ($file.LastWriteTime -gt $tempCutoff) { $result.FilesSkipped++; continue }
+                } catch {}
+            }
             $skipFile = $false
             foreach ($rx in $script:CompiledForbiddenPatterns) {
                 if ($rx.IsMatch($fullName)) { $skipFile = $true; break }

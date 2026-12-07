@@ -27,7 +27,11 @@ $script:WingetIds = @(
     'Opera.Opera',
     'Vivaldi.Vivaldi',
     'Yandex.Browser',
-    'Microsoft.OneDrive'
+    'Microsoft.OneDrive',
+    'Google.AntigravityIDE',
+    'Amazon.Kiro',
+    'Anysphere.Cursor',
+    'Microsoft.VisualStudioCode'
 )
 
 if ([string]::IsNullOrWhiteSpace($LogPath)) {

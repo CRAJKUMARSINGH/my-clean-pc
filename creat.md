@@ -48,4 +48,19 @@
 
 ---
 
-*Last updated: 2026-12-06 08:31 - hook will keep this current automatically.*
+### [current] User
+> add tool >>>pc-copy>>>> it will winget install all browsers, powershell and ai tools installed in this reference pc to my another desktop thru powershell scripts using devin
+
+**Devin:**
+- Created `tools/pc-copy/` tool: `Export-PC-Copy.ps1` (scans registry uninstall keys, categorises Browsers/PowerShell/AiTools/DevTools, resolves winget IDs via known-map + `winget search` fallback, writes `pc-copy-manifest.json`) and `Install-PC-Copy.ps1` (winget install loop with skip-if-installed, `-DryRun`, `-Category` filter, logging to `%LOCALAPPDATA%\MyCleanPC\pc-copy\`).
+- Added `.bat` launchers (`Export-PC-Copy.bat`, `Install-PC-Copy.bat`) and `tools/pc-copy/README.md`.
+- Ran export on this PC: 25 winget-resolved packages across 4 categories; PowerShell 7 included as recommended (not installed here); Genspark Browser unmatched (no winget package).
+- Updated `README.md` with PC Copy section. Both scripts parse clean (PS 5.1 compatible, no em-dashes).
+- Added Netlify landing page: `site/index.html` (self-contained dark-theme page: hero, animated terminal mock, workflow steps, tool-category cards, manifest preview) + repo-root `netlify.toml` (`publish = "site"`). Preview served locally on :8899.
+- Extended pc-copy with browser config sync: `Export-PC-Copy.ps1` now writes `browser-config.zip` (whitelisted Preferences/Secure Preferences/extensions + Firefox prefs.js/extensions.json/handlers; verified 0 guarded files inside). `Install-PC-Copy.ps1` restores it with `.pccopy-bak` backups, `-ConfigOnly` and `-SkipBrowserConfig` flags, elevated-run warning. Passwords/bookmarks/history/cookies deliberately excluded per AGENTS.md 3.3 + DPAPI/NSS cross-PC encryption; browser sync is the documented path. `browser-config.zip` added to `.gitignore` (37 MB per-user data). Landing page + READMEs updated.
+- User asked to sync `BrowserPasswordImports` into pc-copy - REFUSED per AGENTS.md 3.3 (credential stores are absolute hard stops) + explained DPAPI/NSS cross-PC encryption makes file-copy non-viable anyway. Instead added a "Post-install checklist (manual, on the target PC)" section to `tools/pc-copy/README.md`: browser sync sign-in, built-in password/bookmark import URLs, verification steps.
+- Browser test-run of `site/index.html` at ~200px viewport found and fixed: (1) class-name collision - glow div `.g3` matched cards grid `.grid.g3` and forced it to 420x420px (renamed glows to `glow-a/b/c`); (2) grid `minmax(200/240px,1fr)` could not shrink on narrow screens (now `minmax(min(...,100%),1fr)` plus `minmax(0,1fr)`/`min-width:0` under 640px); (3) added `overflow-x:hidden` on `html`, smaller h1 min, tighter stat/term padding on mobile. Verified: zero horizontal overflow, all anchors resolve.
+
+---
+
+*Last updated: 2026-12-15 09:31 - hook will keep this current automatically.*

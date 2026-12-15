@@ -1,0 +1,195 @@
+﻿{
+    "generated":  "2026-12-15 09:09",
+    "sourceHost":  "DESKTOP-4ISBKM0",
+    "categories":  {
+                       "Browsers":  [
+                                        {
+                                            "name":  "Brave",
+                                            "wingetId":  "Brave.Brave",
+                                            "installedVersion":  "158.1.100.59",
+                                            "resolvedBy":  "winget"
+                                        },
+                                        {
+                                            "name":  "Copilot",
+                                            "wingetId":  "Microsoft.365Copilot",
+                                            "installedVersion":  "158.0.4370.45",
+                                            "resolvedBy":  "winget"
+                                        },
+                                        {
+                                            "name":  "Genspark Browser",
+                                            "wingetId":  null,
+                                            "installedVersion":  "156.1.12.215",
+                                            "resolvedBy":  "none"
+                                        },
+                                        {
+                                            "name":  "Google Chrome",
+                                            "wingetId":  "Google.Chrome",
+                                            "installedVersion":  "158.0.8127.89",
+                                            "resolvedBy":  "winget"
+                                        },
+                                        {
+                                            "name":  "Microsoft Edge",
+                                            "wingetId":  "Microsoft.Edge",
+                                            "installedVersion":  "158.0.4370.45",
+                                            "resolvedBy":  "winget"
+                                        },
+                                        {
+                                            "name":  "Mozilla Firefox (x64 en-US)",
+                                            "wingetId":  "Mozilla.Firefox",
+                                            "installedVersion":  "162.0",
+                                            "resolvedBy":  "winget"
+                                        },
+                                        {
+                                            "name":  "Opera Stable 141.0.6089.67",
+                                            "wingetId":  "Opera.Opera",
+                                            "installedVersion":  "141.0.6089.67",
+                                            "resolvedBy":  "winget"
+                                        },
+                                        {
+                                            "name":  "Vivaldi",
+                                            "wingetId":  "Vivaldi.Vivaldi",
+                                            "installedVersion":  "8.3.4191.47",
+                                            "resolvedBy":  "winget"
+                                        },
+                                        {
+                                            "name":  "Yandex",
+                                            "wingetId":  "Yandex.Browser",
+                                            "installedVersion":  "26.11.2.1267",
+                                            "resolvedBy":  "winget"
+                                        }
+                                    ],
+                       "PowerShell":  [
+                                          {
+                                              "name":  "PowerShell 7",
+                                              "wingetId":  "Microsoft.PowerShell",
+                                              "installedVersion":  "not installed on source",
+                                              "resolvedBy":  "recommended",
+                                              "note":  "Windows PowerShell 5.1 is inbox; this adds PowerShell 7 to the target"
+                                          }
+                                      ],
+                       "AiTools":  [
+                                       {
+                                           "name":  "Antigravity IDE (User)",
+                                           "wingetId":  "Google.AntigravityIDE",
+                                           "installedVersion":  "2.10.0",
+                                           "resolvedBy":  "winget"
+                                       },
+                                       {
+                                           "name":  "Copilot",
+                                           "wingetId":  "Microsoft.365Copilot",
+                                           "installedVersion":  "158.0.4370.45",
+                                           "resolvedBy":  "winget"
+                                       },
+                                       {
+                                           "name":  "Devin (User)",
+                                           "wingetId":  "CognitionAI.DevinDesktop",
+                                           "installedVersion":  "3.17.16",
+                                           "resolvedBy":  "winget"
+                                       },
+                                       {
+                                           "name":  "Grok Build (User)",
+                                           "wingetId":  "Anysphere.Cursor",
+                                           "installedVersion":  "3.32.24",
+                                           "resolvedBy":  "winget"
+                                       },
+                                       {
+                                           "name":  "Kiro (User)",
+                                           "wingetId":  "Amazon.Kiro",
+                                           "installedVersion":  "1.6.42",
+                                           "resolvedBy":  "winget"
+                                       },
+                                       {
+                                           "name":  "Microsoft Visual Studio Code (User)",
+                                           "wingetId":  "Microsoft.VisualStudioCode",
+                                           "installedVersion":  "1.149.1",
+                                           "resolvedBy":  "winget"
+                                       },
+                                       {
+                                           "name":  "Qoder IDE (User)",
+                                           "wingetId":  "Alibaba.QoderIDE",
+                                           "installedVersion":  "1.106.3",
+                                           "resolvedBy":  "winget"
+                                       },
+                                       {
+                                           "name":  "TRAE (User)",
+                                           "wingetId":  "ByteDance.Trae",
+                                           "installedVersion":  "3.6.24",
+                                           "resolvedBy":  "winget"
+                                       }
+                                   ],
+                       "DevTools":  [
+                                        {
+                                            "name":  "Git",
+                                            "wingetId":  "Git.Git",
+                                            "installedVersion":  "2.56.1",
+                                            "resolvedBy":  "winget"
+                                        },
+                                        {
+                                            "name":  "Node.js",
+                                            "wingetId":  "OpenJS.NodeJS.LTS",
+                                            "installedVersion":  "26.15.0",
+                                            "resolvedBy":  "winget"
+                                        },
+                                        {
+                                            "name":  "Notepad++ (x64)",
+                                            "wingetId":  "Notepad++.Notepad++",
+                                            "installedVersion":  "8.9.9.1",
+                                            "resolvedBy":  "winget"
+                                        },
+                                        {
+                                            "name":  "Python 3.11.9 (64-bit)",
+                                            "wingetId":  "Python.Python.3.11",
+                                            "installedVersion":  "3.11.9150.0",
+                                            "resolvedBy":  "winget"
+                                        },
+                                        {
+                                            "name":  "Python 3.13.17 (64-bit)",
+                                            "wingetId":  "Python.Python.3.13",
+                                            "installedVersion":  "3.13.17150.0",
+                                            "resolvedBy":  "winget"
+                                        },
+                                        {
+                                            "name":  "Python Launcher",
+                                            "wingetId":  "Python.Launcher",
+                                            "installedVersion":  "3.13.17150.0",
+                                            "resolvedBy":  "winget"
+                                        },
+                                        {
+                                            "name":  "WinRAR 7.23 (64-bit)",
+                                            "wingetId":  "RARLab.WinRAR",
+                                            "installedVersion":  "7.23.0",
+                                            "resolvedBy":  "winget"
+                                        }
+                                    ]
+                   },
+    "unmatched":  [
+                      {
+                          "name":  "Genspark Browser",
+                          "categories":  [
+                                             "Browsers"
+                                         ],
+                          "reason":  "no winget package found - install manually"
+                      }
+                  ],
+    "notes":  [
+                  "PowerShell 7 was not detected on the source PC; it is included as recommended.",
+                  "Some browsers have no winget package; see unmatched[] and install manually.",
+                  "Browser passwords/bookmarks/history are NOT copied (encrypted per-PC + repo safety guards). Enable Chrome/Edge/Firefox Sync on both machines instead."
+              ],
+    "browserConfig":  {
+                          "zip":  "browser-config.zip",
+                          "created":  true,
+                          "browsers":  [
+                                           "Chrome",
+                                           "Edge",
+                                           "Brave",
+                                           "Vivaldi",
+                                           "Opera",
+                                           "Yandex",
+                                           "Firefox"
+                                       ],
+                          "filesCopied":  1262,
+                          "syncedItems":  "Preferences, Secure Preferences, extensions, Firefox prefs.js/extensions.json/handlers",
+                          "excludedItems":  "Login Data, key4.db, logins.json, Cookies, Web Data, Bookmarks, places.sqlite, history, token/session stores - use browser sync for these"
+                      }
+}

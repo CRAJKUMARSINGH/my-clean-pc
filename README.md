@@ -124,6 +124,26 @@ cd my-clean-pc
 
 ---
 
+## PC Copy (clone apps to another PC)
+
+`tools/pc-copy/` exports this PC's Browsers, PowerShell, AI tools, and Dev tools to a winget manifest, then installs them on another desktop.
+
+```powershell
+# on the reference PC
+powershell -ExecutionPolicy Bypass -File tools\pc-copy\Export-PC-Copy.ps1
+# copy tools\pc-copy\ to the target PC, then:
+powershell -ExecutionPolicy Bypass -File tools\pc-copy\Install-PC-Copy.ps1 -DryRun   # preview
+powershell -ExecutionPolicy Bypass -File tools\pc-copy\Install-PC-Copy.ps1           # install
+```
+
+See [`tools/pc-copy/README.md`](tools/pc-copy/README.md) for details. `pc-copy-manifest.json` is committed and reflects this PC's inventory (25 winget packages; Genspark Browser has no winget package and is listed as unmatched).
+
+A landing page for the tool lives in [`site/`](site/index.html) — a self-contained static page deployable to Netlify (repo-root `netlify.toml` sets `publish = "site"`).
+
+pc-copy also snapshots **browser configuration** (preferences, extensions — not passwords/bookmarks/history, which stay guarded and must go through browser sync) into `browser-config.zip`, restored on the target with `.pccopy-bak` backups. See [`tools/pc-copy/README.md`](tools/pc-copy/README.md).
+
+---
+
 ## On-Demand Startup Guard
 
 Stops AnyDesk and the Bentley stack from starting with Windows. They launch **only when you launch them.**
@@ -192,7 +212,15 @@ powershell -ExecutionPolicy Bypass -File uninstall.ps1
 
 | Time | Action |
 |------|--------|
-| 2026-12-06 | Session log auto-updated at 2026-12-06 08:31 via `session-log-12min` hook |
+| 2026-12-15 | Session log auto-updated at 2026-12-15 09:31 via `session-log-12min` hook |
+| 2026-12-14 | Session log auto-updated at 2026-12-14 23:55 via `session-log-12min` hook |
+| 2026-12-13 | Session log auto-updated at 2026-12-13 23:55 via `session-log-12min` hook |
+| 2026-12-11 | Session log auto-updated at 2026-12-11 09:19 via `session-log-12min` hook |
+| 2026-12-10 | Session log auto-updated at 2026-12-10 23:19 via `session-log-12min` hook |
+| 2026-12-09 | Session log auto-updated at 2026-12-09 23:31 via `session-log-12min` hook |
+| 2026-12-08 | Session log auto-updated at 2026-12-08 18:07 via `session-log-12min` hook |
+| 2026-12-07 | Session log auto-updated at 2026-12-07 23:43 via `session-log-12min` hook |
+| 2026-12-06 | Session log auto-updated at 2026-12-06 22:55 via `session-log-12min` hook |
 | 2026-12-05 | Session log auto-updated at 2026-12-05 20:07 via `session-log-12min` hook |
 | 2026-12-04 | Session log auto-updated at 2026-12-04 23:55 via `session-log-12min` hook |
 | 2026-12-03 | Session log auto-updated at 2026-12-03 23:07 via `session-log-12min` hook |

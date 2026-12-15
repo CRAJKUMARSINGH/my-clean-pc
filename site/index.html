@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>pc-copy — Clone your PC's apps to any desktop</title>
+<meta name="description" content="pc-copy scans your reference PC, resolves every browser, PowerShell, AI tool and dev tool to a winget package, and installs them all on another Windows desktop. One manifest. Zero clicks.">
+<style>
+  :root{
+    --bg:#0b0e14; --bg2:#10151f; --card:#151b28; --line:#232c3d;
+    --txt:#e8ecf4; --mut:#8b96ab; --acc:#5eead4; --acc2:#818cf8; --acc3:#f472b6;
+    --grad:linear-gradient(120deg,#5eead4,#818cf8 55%,#f472b6);
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth;overflow-x:hidden}
+  body{
+    font-family:"Segoe UI",system-ui,-apple-system,sans-serif;
+    background:var(--bg);color:var(--txt);line-height:1.6;overflow-x:hidden;
+  }
+  /* ambient glow */
+  .glow{position:fixed;border-radius:50%;filter:blur(120px);opacity:.35;pointer-events:none;z-index:0}
+  .glow-a{width:520px;height:520px;background:#0d9488;top:-160px;left:-120px}
+  .glow-b{width:460px;height:460px;background:#4f46e5;top:30%;right:-160px}
+  .glow-c{width:420px;height:420px;background:#db2777;bottom:-140px;left:30%}
+  .wrap{position:relative;z-index:1;max-width:1080px;margin:0 auto;padding:0 24px}
+
+  /* nav */
+  nav{display:flex;align-items:center;justify-content:space-between;padding:22px 0}
+  .logo{font-weight:800;font-size:1.25rem;letter-spacing:.5px}
+  .logo span{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .navlinks{display:flex;gap:28px}
+  .navlinks a{color:var(--mut);text-decoration:none;font-size:.92rem;transition:color .2s}
+  .navlinks a:hover{color:var(--txt)}
+  .btn{display:inline-block;padding:12px 26px;border-radius:12px;font-weight:600;text-decoration:none;
+       background:var(--grad);color:#0b0e14;transition:transform .15s,box-shadow .2s}
+  .btn:hover{transform:translateY(-2px);box-shadow:0 12px 34px rgba(94,234,212,.25)}
+  .btn.ghost{background:transparent;color:var(--txt);border:1px solid var(--line)}
+  .btn.ghost:hover{border-color:var(--acc);box-shadow:none}
+
+  /* hero */
+  .hero{padding:96px 0 72px;text-align:center}
+  .pill{display:inline-block;padding:6px 16px;border:1px solid var(--line);border-radius:999px;
+        color:var(--acc);font-size:.82rem;margin-bottom:26px;background:rgba(94,234,212,.06)}
+  h1{font-size:clamp(1.9rem,6vw,4.2rem);line-height:1.08;font-weight:800;letter-spacing:-1px;overflow-wrap:break-word}
+  h1 .grad{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero p{max-width:620px;margin:26px auto 38px;color:var(--mut);font-size:1.12rem}
+  .hero .cta{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+
+  /* terminal card */
+  .term{margin:56px auto 0;max-width:760px;background:#0d1117;border:1px solid var(--line);
+        border-radius:16px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.5);text-align:left}
+  .term-bar{display:flex;gap:8px;padding:14px 16px;background:#161b22;border-bottom:1px solid var(--line)}
+  .dot{width:12px;height:12px;border-radius:50%}
+  .term-body{padding:22px 24px;font-family:"Cascadia Code","JetBrains Mono",Consolas,monospace;font-size:.9rem;line-height:1.9}
+  .t-prompt{color:var(--acc)}
+  .t-cmd{color:var(--txt)}
+  .t-ok{color:#4ade80}.t-skip{color:#fbbf24}.t-dim{color:var(--mut)}
+  .t-head{color:var(--acc2);font-weight:700}
+
+  /* sections */
+  section{padding:80px 0}
+  .sec-head{text-align:center;margin-bottom:52px}
+  .sec-head h2{font-size:clamp(1.7rem,3.5vw,2.4rem);font-weight:800;letter-spacing:-.5px}
+  .sec-head p{color:var(--mut);margin-top:12px}
+  .kicker{color:var(--acc);font-size:.8rem;text-transform:uppercase;letter-spacing:2px;font-weight:700}
+
+  .grid{display:grid;gap:22px}
+  .g3{grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr))}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:28px;min-width:0;
+        transition:transform .2s,border-color .2s}
+  .card:hover{transform:translateY(-4px);border-color:#33405c}
+  .icon{width:46px;height:46px;border-radius:12px;display:grid;place-items:center;font-size:1.4rem;
+        background:rgba(129,140,248,.12);border:1px solid rgba(129,140,248,.3);margin-bottom:16px}
+  .card h3{font-size:1.05rem;margin-bottom:8px}
+  .card p{color:var(--mut);font-size:.92rem}
+  .tag{display:inline-block;margin-top:14px;font-size:.72rem;padding:3px 10px;border-radius:999px;
+       background:rgba(94,234,212,.08);color:var(--acc);border:1px solid rgba(94,234,212,.25)}
+
+  /* flow */
+  .flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:0;counter-reset:step}
+  .step{position:relative;padding:34px 26px;text-align:center}
+  .step::after{content:"→";position:absolute;right:-14px;top:38px;color:var(--acc);font-size:1.4rem;z-index:2}
+  .step:last-child::after{content:""}
+  .num{width:44px;height:44px;margin:0 auto 16px;border-radius:50%;display:grid;place-items:center;
+       background:var(--grad);color:#0b0e14;font-weight:800;font-size:1.1rem}
+  .step h3{font-size:1rem;margin-bottom:8px}
+  .step p{color:var(--mut);font-size:.88rem}
+  @media(max-width:820px){.step::after{display:none}}
+
+  /* stats / manifest strip */
+  .stats{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;margin-top:10px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 30px;text-align:center}
+  .stat b{display:block;font-size:1.7rem;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .stat span{color:var(--mut);font-size:.82rem}
+
+  /* manifest preview */
+  .manifest{margin-top:44px;background:#0d1117;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+  .manifest pre{padding:24px;overflow-x:auto;font-family:"Cascadia Code",Consolas,monospace;font-size:.82rem;line-height:1.8;color:#a5b4fc}
+  .jk{color:#5eead4}.js{color:#f9a8d4}.jn{color:#fbbf24}
+
+  footer{border-top:1px solid var(--line);padding:34px 0;text-align:center;color:var(--mut);font-size:.85rem}
+  footer a{color:var(--acc);text-decoration:none}
+  @media(max-width:640px){
+    .navlinks{display:none}
+    .flow,.grid.g3{grid-template-columns:minmax(0,1fr)}
+    .stat{padding:14px 20px}
+    .term-body{font-size:.8rem}
+  }
+</style>
+</head>
+<body>
+<div class="glow glow-a"></div><div class="glow glow-b"></div><div class="glow glow-c"></div>
+
+<div class="wrap">
+  <nav>
+    <div class="logo">pc<span>-copy</span></div>
+    <div class="navlinks">
+      <a href="#how">How it works</a>
+      <a href="#tools">What's copied</a>
+      <a href="#manifest">Manifest</a>
+      <a href="https://github.com/CRAJKUMARSINGH/my-clean-pc" class="btn ghost" style="padding:8px 18px">GitHub</a>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <div class="pill">✦ winget-powered PC cloning</div>
+    <h1>Clone your whole toolkit.<br><span class="grad">One manifest. Zero clicks.</span></h1>
+    <p>
+      <b>pc-copy</b> scans your reference PC for every browser, PowerShell, AI tool and dev tool,
+      resolves each one to a winget package, and installs them all on another Windows desktop —
+      silently, idempotently, from a single PowerShell script.
+    </p>
+    <div class="cta">
+      <a class="btn" href="#how">See how it works</a>
+      <a class="btn ghost" href="https://github.com/CRAJKUMARSINGH/my-clean-pc/tree/main/tools/pc-copy">Get the scripts</a>
+    </div>
+
+    <div class="term">
+      <div class="term-bar"><span class="dot" style="background:#ff5f57"></span><span class="dot" style="background:#febc2e"></span><span class="dot" style="background:#28c840"></span></div>
+      <div class="term-body">
+        <div><span class="t-prompt">C:\pc-copy&gt;</span> <span class="t-cmd">powershell -File Export-PC-Copy.ps1</span></div>
+        <div class="t-dim">Found 109 installed entries. Resolving winget IDs...</div>
+        <div><span class="t-head">Manifest written:</span> pc-copy-manifest.json <span class="t-dim">(25 packages, 4 categories)</span></div>
+        <div style="margin-top:10px"><span class="t-prompt">C:\target&gt;</span> <span class="t-cmd">powershell -File Install-PC-Copy.ps1</span></div>
+        <div><span class="t-ok">[OK]</span> Google.Chrome &nbsp; <span class="t-ok">[OK]</span> Microsoft.Edge &nbsp; <span class="t-ok">[OK]</span> CognitionAI.DevinDesktop</div>
+        <div><span class="t-ok">[OK]</span> Amazon.Kiro &nbsp; <span class="t-ok">[OK]</span> ByteDance.Trae &nbsp; <span class="t-skip">[SKIP]</span> Git.Git (already installed)</div>
+        <div class="t-dim">===== PC-COPY SUMMARY: 24 installed, 1 skipped, 0 failed =====</div>
+      </div>
+    </div>
+  </header>
+
+  <section id="how">
+    <div class="sec-head">
+      <div class="kicker">Workflow</div>
+      <h2>Two scripts. One folder. Any PC.</h2>
+      <p>Export once on the machine you love, install anywhere Windows runs.</p>
+    </div>
+    <div class="flow">
+      <div class="step"><div class="num">1</div><h3>Export</h3><p><code>Export-PC-Copy.ps1</code> scans registry uninstall keys and categorises every app into Browsers, PowerShell, AI tools and Dev tools.</p></div>
+      <div class="step"><div class="num">2</div><h3>Resolve</h3><p>Each app is matched to a winget package ID — a built-in map first, <code>winget search</code> as fallback. Unmatched apps are never silently dropped.</p></div>
+      <div class="step"><div class="num">3</div><h3>Carry</h3><p>Copy the <code>pc-copy</code> folder — manifest JSON plus <code>browser-config.zip</code> — to the target desktop over USB, LAN or cloud.</p></div>
+      <div class="step"><div class="num">4</div><h3>Install</h3><p><code>Install-PC-Copy.ps1</code> runs winget silently, skips what's already there, and logs everything.</p></div>
+    </div>
+  </section>
+
+  <section id="tools">
+    <div class="sec-head">
+      <div class="kicker">Detected on the reference PC</div>
+      <h2>What's in the box</h2>
+      <p>The committed manifest ships with 25 winget-resolved packages.</p>
+    </div>
+    <div class="grid g3">
+      <div class="card"><div class="icon">🌐</div><h3>Browsers</h3><p>Chrome, Edge, Firefox, Brave, Opera, Vivaldi, Yandex and Copilot — every engine you actually use.</p><span class="tag">9 packages</span></div>
+      <div class="card"><div class="icon">🧠</div><h3>AI Tools</h3><p>Devin, Kiro, Antigravity IDE, Qoder, TRAE, VS Code, Grok Build and Copilot — your full agentic stack.</p><span class="tag">8 packages</span></div>
+      <div class="card"><div class="icon">⚙️</div><h3>PowerShell</h3><p>PowerShell 7 via <code>Microsoft.PowerShell</code>. Windows PowerShell 5.1 is already inbox on every Windows PC.</p><span class="tag">1 package</span></div>
+      <div class="card"><div class="icon">🛠️</div><h3>Dev Tools</h3><p>Git, Node.js LTS, Python 3.11 &amp; 3.13, Python Launcher, Notepad++ and WinRAR.</p><span class="tag">7 packages</span></div>
+      <div class="card"><div class="icon">🛡️</div><h3>Safe by design</h3><p>Idempotent installs, <code>-DryRun</code> previews, per-category filters, and a full log. Re-run it as often as you like.</p><span class="tag">-DryRun · -Category</span></div>
+      <div class="card"><div class="icon">🧩</div><h3>Browser config sync</h3><p>Snapshots preferences, settings and extensions for Chrome, Edge, Firefox, Brave, Opera, Vivaldi and Yandex into <code>browser-config.zip</code> — restored with automatic <code>.pccopy-bak</code> backups.</p><span class="tag">browser-config.zip</span></div>
+      <div class="card"><div class="icon">🔐</div><h3>Honest about secrets</h3><p>Passwords, cookies, bookmarks and history are never copied — they're encrypted per-PC anyway. Use Chrome/Edge/Firefox Sync for those; everything else travels in the zip.</p><span class="tag">browser sync →</span></div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><b>25</b><span>winget packages</span></div>
+      <div class="stat"><b>4</b><span>categories</span></div>
+      <div class="stat"><b>2</b><span>PowerShell scripts</span></div>
+      <div class="stat"><b>0</b><span>manual clicks</span></div>
+    </div>
+  </section>
+
+  <section id="manifest">
+    <div class="sec-head">
+      <div class="kicker">Under the hood</div>
+      <h2>A manifest you can read</h2>
+      <p>Plain JSON — diff it, edit it, hand it to someone else.</p>
+    </div>
+    <div class="manifest"><pre>{
+  <span class="jk">"generated"</span>: <span class="js">"2026-12-15"</span>,
+  <span class="jk">"sourceHost"</span>: <span class="js">"REFERENCE-PC"</span>,
+  <span class="jk">"categories"</span>: {
+    <span class="jk">"Browsers"</span>: [
+      { <span class="jk">"name"</span>: <span class="js">"Google Chrome"</span>, <span class="jk">"wingetId"</span>: <span class="js">"Google.Chrome"</span> },
+      { <span class="jk">"name"</span>: <span class="js">"Devin (User)"</span>, <span class="jk">"wingetId"</span>: <span class="js">"CognitionAI.DevinDesktop"</span> }
+    ],
+    <span class="jk">"AiTools"</span>: [ ... ],
+    <span class="jk">"PowerShell"</span>: [ { <span class="jk">"wingetId"</span>: <span class="js">"Microsoft.PowerShell"</span> } ],
+    <span class="jk">"DevTools"</span>: [ ... ]
+  },
+  <span class="jk">"unmatched"</span>: [
+    { <span class="jk">"name"</span>: <span class="js">"Genspark Browser"</span>, <span class="jk">"reason"</span>: <span class="js">"no winget package found - install manually"</span> }
+  ]
+}</pre></div>
+  </section>
+
+  <section style="text-align:center;padding-top:20px">
+    <h2 style="font-size:2rem;font-weight:800">Ready to clone your PC?</h2>
+    <p style="color:var(--mut);margin:14px 0 30px">Grab the scripts, run the export, and your next desktop boots ready.</p>
+    <a class="btn" href="https://github.com/CRAJKUMARSINGH/my-clean-pc/tree/main/tools/pc-copy">Download pc-copy</a>
+  </section>
+
+  <footer>
+    <div class="wrap">pc-copy · part of <a href="https://github.com/CRAJKUMARSINGH/my-clean-pc">my-clean-pc</a> · built with vanilla HTML/CSS · deploys to Netlify as-is</div>
+  </footer>
+</div>
+</body>
+</html>

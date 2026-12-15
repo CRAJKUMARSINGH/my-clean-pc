@@ -39,3 +39,6 @@ BrowserPasswordImport*/**
 CODE JUNCTION/
 /nul
 
+# pc-copy generated artifacts - per-user data, never commit
+tools/pc-copy/browser-config.zip
+

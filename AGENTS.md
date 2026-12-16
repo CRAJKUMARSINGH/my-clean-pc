@@ -1,8 +1,11 @@
 # AGENTS.md — Universal Agent Handbook
 
 > This file is the canonical instruction set for **any** AI coding agent
-> (Devin, Kiro, Claude, Cursor, Windsurf, etc.) working on this repository
-> or on a future **RCC building analysis, design, and drafting** project.
+> (Devin, Kiro, Claude, Cursor, Windsurf, etc.) working on this repository.
+>
+> This repository is scoped to **PC cleaning and Windows maintenance only**.
+> Structural engineering / RCC / STRUDS work does not belong here; it lives in
+> the `eccentric-footing` repository.
 >
 > It assimilates the standards and workflow proven by Kiro and Devin so the
 > next agent can continue systematically without re-learning the rules.
@@ -13,7 +16,7 @@
 
 - Give every agent a single, predictable entry point.
 - Preserve safety, quality, and verification habits already established.
-- Provide a repeatable pipeline for RCC building work: **analysis → design → drafting → review → documentation**.
+- Provide a repeatable pipeline for PC cleaning and Windows maintenance: **audit → clean → disable bloat → verify → document**.
 
 ---
 
@@ -70,45 +73,34 @@ If asked to touch any of the above:
 
 ---
 
-## 4. RCC Building Analysis, Design & Drafting Workflow
+## 4. PC Cleanup & Windows Maintenance Workflow
 
-Use this pipeline for any RCC (reinforced concrete cement) building project.
+Use this pipeline for any PC cleaning or Windows maintenance task.
 
-To scaffold a new RCC project with the correct folder structure and templates, run:
+### 4.1 Phase 1 — Audit & Requirements
+- Identify the target: disk space, startup bloat, browser/AI caches, scheduled tasks, OneDrive/Edge auto-updates.
+- Check current state before changing anything (free space, running processes, task list).
+- List assumptions and constraints in the session log before acting.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\New-RCCProject.ps1 -ProjectName "MyBuilding" -ProjectPath "D:\Projects\RCC"
-```
+### 4.2 Phase 2 — Clean
+- Run the appropriate script from `scripts/` (e.g. `Master-PC-Cleanup.ps1`, `Safe-Cleanup-Engine.ps1`, `Recover-CDriveSpace.ps1`).
+- Prefer the safe engine over ad-hoc deletions; respect every Safety Guard in Section 3.3.
+- Close processes one-by-one per Section 3.2; never batch-kill.
 
-### 4.1 Phase 1 — Requirements & Inputs
-- Collect architectural drawings, structural drawings, site data, and client brief.
-- Identify codes/standards to follow (e.g., IS 456, IS 1893, SP 16, SP 34, local bye-laws).
-- List all assumptions and constraints in a `PROJECT-BRIEF.md`.
+### 4.3 Phase 3 — Disable Bloat & Startup Items
+- Use `Startup-Cleaner.ps1`, `start-on-demand.ps1`, `startup-guard.ps1`, or the Disable-* scripts for known offenders.
+- Register or update scheduled tasks only via the Install-* scripts, elevated, per Sections 3.4-3.5.
+- Verify each task ends in `Ready` state; never assume success.
 
-### 4.2 Phase 2 — Analysis
-- Perform gravity load analysis (dead, live, wind, seismic if applicable).
-- Check structural stability, drift, and member forces.
-- Document analysis results in `ANALYSIS-REPORT.md` with clear tables and diagrams.
+### 4.4 Phase 4 — Verify
+- Re-run the audit checks: confirm space recovered, processes stopped, tasks registered.
+- Run `tests/Test-Smoke.ps1` and `tests/Test-PathSafety.ps1`.
+- Parse-check every edited `.ps1` per Section 3.1.
 
-### 4.3 Phase 3 — Design
-- Design structural members: slabs, beams, columns, footings, shear walls.
-- Check reinforcement detailing, lap lengths, development lengths, and spacing.
-- Produce `DESIGN-CALCULATIONS.md` and member schedules.
-
-### 4.4 Phase 4 — Drafting
-- Generate or update drawings: plans, sections, details, reinforcement drawings.
-- Keep drawings parametric where possible so changes propagate.
-- Store final drawings in `DRAWINGS/` with versioned filenames.
-
-### 4.5 Phase 5 — Review & QA
-- Cross-check calculations against code clauses.
-- Run independent verification (second agent or manual spot-check).
-- Record deviations and resolutions in `REVIEW-NOTES.md`.
-
-### 4.6 Phase 6 — Documentation & Handoff
-- Update `README.md` with project status, commands, and next steps.
-- Maintain a session log (`SESSION-LOG.md`) updated after every working session.
-- Tag releases and archive superseded files.
+### 4.5 Phase 5 — Documentation & Handoff
+- Update `README.md` with what changed and current status.
+- Maintain the session log (`creat.md`) updated after every working session.
+- Commit with a message explaining **why**, not just **what**.
 
 ---
 
@@ -138,7 +130,7 @@ Before marking any task complete:
 2. Read `.kiro/steering/standards.md` for the original Kiro standards.
 3. Inspect `README.md` for repository-specific commands and layout.
 4. Run the smoke tests to confirm the environment is healthy.
-5. Follow the workflow in Section 4 for RCC tasks, or the repository-specific workflow for other tasks.
+5. Follow the workflow in Section 4 for PC cleanup and Windows maintenance tasks.
 
 ---
 
@@ -147,3 +139,4 @@ Before marking any task complete:
 | Date | Change |
 |---|---|
 | 2026-12-08 | Initial `AGENTS.md` created to assimilate Devin + Kiro standards and add RCC workflow template. |
+| 2026-12-16 | Rescoped repo to PC cleaning and Windows maintenance only; removed RCC/STRUDS workflow (Section 4) and `scripts/New-RCCProject.ps1`. RCC work moved to the `eccentric-footing` repo. |

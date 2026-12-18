@@ -249,6 +249,20 @@ Write-Host "  AI IDE Roaming cleaned: $aiFolders folders  |  $(Format-GB $aiFree
 Write-Host ""
 Write-Host "  User-level cleanup done. Cleaned $cleanedCount locations  |  $(Format-GB $totalCleaned) freed" -ForegroundColor Green
 
+# ── Delivery Optimisation audit (read-only, needs admin to clean) ──
+$doCache = 'C:\Windows\SoftwareDistribution\DeliveryOptimization'
+$doSize  = Measure-Dir $doCache
+if ($doSize -ge 200MB) {
+    Write-Host ""
+    Write-Host "  [AUDIT] Delivery Optimisation cache: $(Format-GB $doSize) found at $doCache" -ForegroundColor Yellow
+    Write-Host "          Requires admin to clean. Reclaim it with:" -ForegroundColor Yellow
+    Write-Host "          scripts\Clean-DeliveryOptimizationCache.ps1" -ForegroundColor Cyan
+    Write-Host "          (self-elevates via UAC)" -ForegroundColor Cyan
+    Write-Host "          Prevent regrowth: scripts\Prevent-DeliveryOptimization-Bloat.ps1" -ForegroundColor Cyan
+} elseif ($doSize -gt 0) {
+    Write-Host "  [AUDIT] Delivery Optimisation cache: $(Format-GB $doSize) (below threshold, OK)" -ForegroundColor DarkGray
+}
+
 # ── Installed programs report ────────────────────────────────
 Write-Header "PHASE 2 - INSTALLED PROGRAMS (largest first)"
 

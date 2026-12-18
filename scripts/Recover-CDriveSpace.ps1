@@ -356,18 +356,20 @@ if ($LASTEXITCODE -eq 0 -or $LASTEXITCODE -eq 3010) {
     Write-Host "  [INFO] DISM reported: $($dism1 | Select-String 'Error|error' | Select-Object -First 1)" -ForegroundColor Yellow
 }
 
-# Delivery Optimisation
-Write-Step "Clearing Delivery Optimisation cache via DISM..."
-& dism.exe /Online /Cleanup-Image /AnalyzeComponentStore 2>&1 | Out-Null
-
-try {
-    # Windows 10/11 built-in
-    $deofn = Get-Command 'Delete-DeliveryOptimizationCache' -ErrorAction SilentlyContinue
-    if ($deofn) {
-        Delete-DeliveryOptimizationCache -Force
-        Write-Host "  [OK] Delivery Optimisation cache cleared" -ForegroundColor Green
-    }
-} catch {}
+# Delivery Optimisation - dedicated cleaner (cmdlet + service-stop fallback)
+Write-Step "Clearing Delivery Optimisation cache..."
+$doScript = Join-Path $PSScriptRoot 'Clean-DeliveryOptimizationCache.ps1'
+if (Test-Path -LiteralPath $doScript) {
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $doScript -NoElevate
+} else {
+    try {
+        $deofn = Get-Command 'Delete-DeliveryOptimizationCache' -ErrorAction SilentlyContinue
+        if ($deofn) {
+            Delete-DeliveryOptimizationCache -Force
+            Write-Host "  [OK] Delivery Optimisation cache cleared" -ForegroundColor Green
+        }
+    } catch {}
+}
 
 # Windows Update Download folder
 $wuDl = 'C:\Windows\SoftwareDistribution\Download'

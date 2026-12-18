@@ -84,8 +84,11 @@ cd my-clean-pc
 | `ai-cache-cleaner.ps1` | Interval cleaner wrapper for the 7/24-min tasks. |
 | `clean-pc-core.ps1` | Shared core: temp files, AppData sweeps, browsers, Recycle Bin, CleanMgr. |
 | `cleanup_task.ps1` | Weekly task runner. |
-| `Recover-CDriveSpace-User.ps1` | No-admin space recovery: temp, caches, browsers, AI IDE Roaming deep-clean. |
-| `Recover-CDriveSpace.ps1` | Admin space recovery: adds Windows Update cache, DISM cleanup, uninstall menu, large-file scan. |
+| `Recover-CDriveSpace-User.ps1` | No-admin space recovery: temp, caches, browsers, AI IDE Roaming deep-clean; read-only Delivery Optimisation size audit with admin-script pointer. |
+| `Recover-CDriveSpace.ps1` | Admin space recovery: adds Windows Update cache, DISM cleanup, Delivery Optimisation purge, uninstall menu, large-file scan. |
+| `Clean-DeliveryOptimizationCache.ps1` | Admin DO cache cleaner: measures cache, runs `Delete-DeliveryOptimizationCache` or falls back to stop-`DoSvc`/purge/restart. Self-elevates. |
+| `Prevent-DeliveryOptimization-Bloat.ps1` | Caps DO cache size (`DOAbsoluteMaxCacheSize`, default 2 GB), sets HTTP-only download mode, optional `-Remove` to restore defaults. Self-elevates. |
+| `Audit-LargeFolders.ps1` | Read-only top-N largest folder audit across `C:\Windows`, `ProgramData`, and AppData roots. |
 | `Master-PC-Cleanup.ps1` | One-shot deep cleaner: user profile dot-folders, Program Files stubs, ProgramData, Windows junk. |
 | `Disable-AutoStart-Updates.ps1` | Disables browser/updater/VPN autostart entries. |
 | `Disable-Browser-OneDrive-AutoUpdates.ps1` | Disables browser/OneDrive updater tasks, services, Run entries, and Firefox policies; optional guard task. |
@@ -106,7 +109,7 @@ cd my-clean-pc
 | **AI Tools & Developer Caches** | Cursor, Windsurf, Kiro, Qoder, Trae, Devin, Codex, Antigravity IDE, Replit, VS Code<br>• Cache subdirectories in both `%LOCALAPPDATA%` and `%APPDATA%`<br>• Codex desktop CEF profile (`%APPDATA%\Codex\web\Codex`) incl. `component_crx_cache`, model caches, `sentry` |
 | **AI IDE Roaming Deep-Clean** | Space Recovery scripts empty all non-settings folders inside `%APPDATA%\<AI IDE>` roots (IndexedDB, Local Storage, Service Worker, logs, Crashpad, etc.) |
 | **Windows Temporary Files** | `%TEMP%`, `%LOCALAPPDATA%\Temp`, `C:\Windows\Temp`, INetCache, WER reports |
-| **Windows System** | Thumbnail/Icon caches, Recycle Bin, CleanMgr preset, Windows Update download cache, DISM component cleanup (admin script) |
+| **Windows System** | Thumbnail/Icon caches, Recycle Bin, CleanMgr preset, Windows Update download cache, Delivery Optimisation cache (admin script), DISM component cleanup (admin script) |
 | **Dev Tool Caches** | pip, npm, yarn, NuGet, Steam shader/depot cache, Teams/Zoom/Discord/Slack caches |
 
 ---
@@ -212,7 +215,8 @@ powershell -ExecutionPolicy Bypass -File uninstall.ps1
 
 | Time | Action |
 |------|--------|
-| 2026-12-18 | Session log auto-updated at 2026-12-18 10:07 via `session-log-12min` hook |
+| 2026-12-18 | Added Delivery Optimisation tooling after user found 1.33 GB DO cache via cleanmgr: new `Clean-DeliveryOptimizationCache.ps1` (cmdlet + DoSvc fallback), `Prevent-DeliveryOptimization-Bloat.ps1` (cache cap + HTTP-only mode), `Audit-LargeFolders.ps1`; user-level recovery now audits DO size; admin recovery delegates DO purge to the new script. Parse-check + smoke tests pass. |
+| 2026-12-18 | Session log auto-updated at 2026-12-18 20:55 via `session-log-12min` hook |
 | 2026-12-17 | Session log auto-updated at 2026-12-17 23:43 via `session-log-12min` hook |
 | 2026-12-16 | Session log auto-updated at 2026-12-16 22:19 via `session-log-12min` hook |
 | 2026-12-15 | Session log auto-updated at 2026-12-15 23:55 via `session-log-12min` hook |

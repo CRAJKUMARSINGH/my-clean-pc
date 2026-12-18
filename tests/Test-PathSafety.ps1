@@ -45,12 +45,12 @@ $cleanerScripts = @(
     'scripts\Recover-CDriveSpace.ps1',
     'scripts\Recover-CDriveSpace-User.ps1',
     'scripts\cleanup_task.ps1',
-    'scripts\Startup-Cleaner.ps1',
     'scripts\startup-guard.ps1',
-    'scripts\Disable-AutoStart-Updates.ps1',
     'scripts\Disable-Browser-OneDrive-AutoUpdates.ps1',
     'scripts\Update-Browser-OneDrive-Monthly.ps1',
-    'scripts\start-on-demand.ps1'
+    'scripts\start-on-demand.ps1',
+    'scripts\Clean-DeliveryOptimizationCache.ps1',
+    'scripts\Prevent-DeliveryOptimization-Bloat.ps1'
 )
 
 foreach ($script in $cleanerScripts) {

@@ -88,7 +88,7 @@ Use this pipeline for any PC cleaning or Windows maintenance task.
 - Close processes one-by-one per Section 3.2; never batch-kill.
 
 ### 4.3 Phase 3 — Disable Bloat & Startup Items
-- Use `Startup-Cleaner.ps1`, `start-on-demand.ps1`, `startup-guard.ps1`, or the Disable-* scripts for known offenders.
+- Use `start-on-demand.ps1`, `startup-guard.ps1`, or the Disable-* scripts for known offenders.
 - Register or update scheduled tasks only via the Install-* scripts, elevated, per Sections 3.4-3.5.
 - Verify each task ends in `Ready` state; never assume success.
 

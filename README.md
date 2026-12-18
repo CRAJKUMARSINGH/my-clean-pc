@@ -90,11 +90,9 @@ cd my-clean-pc
 | `Prevent-DeliveryOptimization-Bloat.ps1` | Caps DO cache size (`DOAbsoluteMaxCacheSize`, default 2 GB), sets HTTP-only download mode, optional `-Remove` to restore defaults. Self-elevates. |
 | `Audit-LargeFolders.ps1` | Read-only top-N largest folder audit across `C:\Windows`, `ProgramData`, and AppData roots. |
 | `Master-PC-Cleanup.ps1` | One-shot deep cleaner: user profile dot-folders, Program Files stubs, ProgramData, Windows junk. |
-| `Disable-AutoStart-Updates.ps1` | Disables browser/updater/VPN autostart entries. |
 | `Disable-Browser-OneDrive-AutoUpdates.ps1` | Disables browser/OneDrive updater tasks, services, Run entries, and Firefox policies; optional guard task. |
 | `Update-Browser-OneDrive-Monthly.ps1` | Monthly controlled updates via winget/updater executables; installs the monthly scheduled task. |
 | `Fix-Edge-Passkey-Issue.ps1` | Repairs Windows Hello / passkey sign-in issues in Edge. |
-| `Startup-Cleaner.ps1` | Startup entries cleaner. |
 | `startup-guard.ps1` | On-demand startup enforcer for AnyDesk + Bentley stack. |
 | `start-on-demand.ps1` | Launches the guarded apps only when you want them. |
 | `create-startup-guard-task.ps1` | Re-assert scheduled task for the startup policy. |
@@ -215,6 +213,7 @@ powershell -ExecutionPolicy Bypass -File uninstall.ps1
 
 | Time | Action |
 |------|--------|
+| 2026-12-18 | Removed dead/redundant scripts: `Startup-Cleaner.ps1` (shim for nonexistent launcher bat), `Disable-AutoStart-Updates.ps1` (superseded by `Disable-Browser-OneDrive-AutoUpdates.ps1` guard task), `Export-BrowserSignIns.ps1` (orphan utility), and untracked runtime logs `ai_cleaner_log.txt`/`safe_cleaner_log.txt`. Updated `Test-PathSafety.ps1`, `AGENTS.md`, README table. Tests pass. |
 | 2026-12-18 | Added Delivery Optimisation tooling after user found 1.33 GB DO cache via cleanmgr: new `Clean-DeliveryOptimizationCache.ps1` (cmdlet + DoSvc fallback), `Prevent-DeliveryOptimization-Bloat.ps1` (cache cap + HTTP-only mode), `Audit-LargeFolders.ps1`; user-level recovery now audits DO size; admin recovery delegates DO purge to the new script. Parse-check + smoke tests pass. |
 | 2026-12-18 | Session log auto-updated at 2026-12-18 20:55 via `session-log-12min` hook |
 | 2026-12-17 | Session log auto-updated at 2026-12-17 23:43 via `session-log-12min` hook |

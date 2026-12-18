@@ -169,6 +169,7 @@ $script:AiAppRootVars = @(
     '%APPDATA%\Antigravity', '%APPDATA%\Antigravity IDE', '%APPDATA%\antigravity ide', '%LOCALAPPDATA%\Antigravity', '%LOCALAPPDATA%\Antigravity IDE', '%LOCALAPPDATA%\antigravity ide',
     '%APPDATA%\Qoder', '%APPDATA%\Qoder IDE', '%LOCALAPPDATA%\Qoder', '%LOCALAPPDATA%\Qoder IDE',
     '%APPDATA%\Devin', '%APPDATA%\DEVIN', '%APPDATA%\devin', '%LOCALAPPDATA%\Devin', '%LOCALAPPDATA%\DEVIN', '%LOCALAPPDATA%\devin',
+    '%APPDATA%\Codex', '%APPDATA%\codex', '%LOCALAPPDATA%\Codex', '%LOCALAPPDATA%\codex',
     '%APPDATA%\warp', '%LOCALAPPDATA%\Warp',
     '%APPDATA%\Genspark', '%LOCALAPPDATA%\Genspark',
     '%APPDATA%\Claude', '%LOCALAPPDATA%\AnthropicClaude',
@@ -186,7 +187,8 @@ $script:AiCacheDirNames = @(
     'DawnCache', 'DawnWebGPUCache', 'DawnGraphiteCache', 'blob_storage',
     'CachedExtensionVSIXs', 'CachedExtensions', 'logs', 'Crashpad', 'crashpad',
     'Service Worker', 'ShaderCache', 'GrShaderCache', 'Shared Dictionary',
-    'GraphiteDawnCache', 'aicoding-arms-rum', 'rum-electron-store', 'CrashFeedback'
+    'GraphiteDawnCache', 'aicoding-arms-rum', 'rum-electron-store', 'CrashFeedback',
+    'GPUPersistentCache', 'summaries', 'sentry', 'component_crx_cache'
 )
 
 # Do not walk into settings/state/storage trees while hunting cache folders.
@@ -2376,7 +2378,7 @@ function Invoke-MyCleanPCCore {
             if (Remove-SafePathWithRetry -LiteralPath $exp) { $aiCleared++ }
         }
     }
-    & $Log "  [AI App Caches] cleared ($aiCleared folders wiped). Cursor/Windsurf/Trae/Devin/Antigravity/Kiro Roaming profiles are emptied. VS Code stays cache-only."
+    & $Log "  [AI App Caches] cleared ($aiCleared folders wiped). Cursor/Windsurf/Trae/Devin/Antigravity/Kiro/Codex Roaming profiles are emptied. VS Code stays cache-only."
 
     & $Log "-- STEP 2: All Installed Browsers (auto-detect, passwords SAFE) --"
     Clear-AllInstalledBrowsers -Log $Log | Out-Null

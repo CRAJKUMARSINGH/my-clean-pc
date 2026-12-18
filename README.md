@@ -103,7 +103,7 @@ cd my-clean-pc
 | Target Area | Scope & Details |
 |---|---|
 | **Modern Browser Caches** | Chrome (all profiles), Edge, Firefox, Brave, Vivaldi, Opera, Yandex, etc.<br>• `Cache`, `Code Cache`, `GPUCache`, `ShaderCache`, `DawnCache`<br>• Firefox `cache2`, `startupCache`, `jumpListCache` |
-| **AI Tools & Developer Caches** | Cursor, Windsurf, Kiro, Qoder, Trae, Devin, Antigravity IDE, Replit, VS Code<br>• Cache subdirectories in both `%LOCALAPPDATA%` and `%APPDATA%` |
+| **AI Tools & Developer Caches** | Cursor, Windsurf, Kiro, Qoder, Trae, Devin, Codex, Antigravity IDE, Replit, VS Code<br>• Cache subdirectories in both `%LOCALAPPDATA%` and `%APPDATA%`<br>• Codex desktop CEF profile (`%APPDATA%\Codex\web\Codex`) incl. `component_crx_cache`, model caches, `sentry` |
 | **AI IDE Roaming Deep-Clean** | Space Recovery scripts empty all non-settings folders inside `%APPDATA%\<AI IDE>` roots (IndexedDB, Local Storage, Service Worker, logs, Crashpad, etc.) |
 | **Windows Temporary Files** | `%TEMP%`, `%LOCALAPPDATA%\Temp`, `C:\Windows\Temp`, INetCache, WER reports |
 | **Windows System** | Thumbnail/Icon caches, Recycle Bin, CleanMgr preset, Windows Update download cache, DISM component cleanup (admin script) |
@@ -212,7 +212,9 @@ powershell -ExecutionPolicy Bypass -File uninstall.ps1
 
 | Time | Action |
 |------|--------|
-| 2026-12-16 | Session log auto-updated at 2026-12-16 20:31 via `session-log-12min` hook |
+| 2026-12-18 | Session log auto-updated at 2026-12-18 10:07 via `session-log-12min` hook |
+| 2026-12-17 | Session log auto-updated at 2026-12-17 23:43 via `session-log-12min` hook |
+| 2026-12-16 | Session log auto-updated at 2026-12-16 22:19 via `session-log-12min` hook |
 | 2026-12-15 | Session log auto-updated at 2026-12-15 23:55 via `session-log-12min` hook |
 | 2026-12-14 | Session log auto-updated at 2026-12-14 23:55 via `session-log-12min` hook |
 | 2026-12-13 | Session log auto-updated at 2026-12-13 23:55 via `session-log-12min` hook |

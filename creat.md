@@ -63,4 +63,44 @@
 
 ---
 
-*Last updated: 2026-12-16 20:31 - hook will keep this current automatically.*
+*Last updated: 2026-12-18 10:07 - hook will keep this current automatically.*
+
+### [current] User
+> IN THIS PC >>>> DURING SCRUTINY I FOUNT THAT REGULAR CLEANING SCRIPT FAILED IN CLEANING AT >>>>>C:\Users\Rajkumar\AppData\Roaming\Devin
+
+**Devin:**
+- Investigated: `cleanup_log.txt` shows every Devin cache target ends with `leftover items still locked: N`. Root cause: Devin Desktop runs during scheduled cleans, so Electron cache files stay locked and robocopy skips them. This is by design (`clean-pc-core.ps1` ~line 2358: "Leaving AI tools and browsers running; locked cache files will be skipped safely."). No script ever stops processes.
+- Profile audit: `%APPDATA%\Devin` = 559 MB total, but only ~70-90 MB is cleanable cache (`Cache`, `CachedData`, `GPUCache`, `logs`, `blob_storage`, `cli\logs`, `cli\plugins_cache\cache`). `cli\` (413 MB) is mostly `sessions.db` + `session_locks` (user data, not cache); `Partitions` (53.6 MB), `User` (21.1 MB), `IndexedDB`, `Local Storage` are protected state per AGENTS.md 3.3.
+- Offered 3 fixes (reboot-delete leftovers / close-Devin-reopen / keep current). User chose **keep current behavior** - no code change.
+- No files modified. Temporary probe script removed.
+
+### [current] User
+> IN THIS PC >>>> DURING SCRUTINY I FOUNT THAT REGULAR CLEANING SCRIPT FAILED IN CLEANING AT >>>>>C:\Users\Rajkumar\AppData\Roaming\KIRO
+
+**Devin:**
+- Same root cause as Devin path: Kiro IDE is running (14 processes), so its Electron cache files stay locked; `cleanup_log.txt` shows `leftover items still locked: N` for every `Roaming\kiro` cache target on 12-07 and 12-14 runs.
+- `KIRO`/`Kiro`/`kiro` are the same folder (case-insensitive NTFS) - single profile, not duplicates.
+- All cache subdirs already targeted; `User`, `Local Storage`, `Session Storage`, `Network`, `Backups`, `CachedProfilesData`, `DIPS`, `Preferences`, `Local State` remain protected per AGENTS.md 3.3.
+- Applied user's earlier "keep current behavior" decision - no code change.
+
+### [current] User
+> IN THIS PC >>>> DURING SCRUTINY I FOUNT THAT REGULAR CLEANING SCRIPT FAILED IN CLEANING AT >>>>>C:\Users\Rajkumar\AppData\Roaming\TRAE
+
+**Devin:**
+- Same root cause: Trae IDE is running (30 processes - heaviest AI IDE on this PC), so Electron cache files stay locked; `leftover items still locked` pattern in cleanup_log for every `Roaming\Trae` target.
+- All cache subdirs already targeted; `User`, `Local Storage`, `Session Storage`, `IndexedDB`, `Network`, `Partitions`, `ProjectWorkspaces`, `Workspaces`, `ModularData`, `CachedConfigurations`, `CachedProfilesData`, `Backups`, `DIPS`, `Preferences`, `Local State`, and Trae-specific app-data dirs (`aha`, `ahanet`, `agent-window`, `monitor`, `solo-lite*`) remain protected.
+- Applied user's "keep current behavior" decision - no code change.
+
+### [current] User
+> RECHECK CODE FOR ALL SUCH CACHE CLEANING CODE WHETHER EXISTS CORRECTLY IN SCRIPTS OR NEED MODIF? (+ YES to apply)
+
+**Devin:**
+- Full audit of all 3 cleaning paths vs actual AppData on this PC. Installed copies in `%LOCALAPPDATA%\MyCleanPC` verified byte-identical to workspace (except trivial Recover-CDriveSpace launcher comment).
+- Found one real gap: `%APPDATA%\Codex\web\Codex` (255 MB CEF/Chromium profile: Default\Cache, Code Cache, GPUCache, component_crx_cache, model caches, sentry) was in NO AI-app list. CodexWorktrees (6.3 GB) and Local\OpenAI\Codex\bin|runtimes (684 MB) verified as user data/binaries - correctly excluded.
+- Applied mods:
+  - `clean-pc-core.ps1`: added `%APPDATA%\Codex`/`%LOCALAPPDATA%\Codex` to `$AiAppRootVars`; added `GPUPersistentCache`, `summaries`, `sentry`, `component_crx_cache` to `$AiCacheDirNames`; updated summary log line.
+  - `Safe-Cleanup-Engine.ps1`: added `Codex/codex/CODEX` to `$aiAppNames`; `GPUPersistentCache` to `$aiCacheSubdirs` + `$dueCacheSubdirs`; Codex paths to `$WhitelistedAppFolders`; new section (I) targeting Codex CEF profile caches (Default/Profile * + root-level component/model caches).
+  - Dropped `extensions_crx_cache` from all lists - its name trips the engine's `Extensions` forbidden-pattern guard (inconsistent delete vs skip).
+- Verified: PS 5.1 parse OK on all scripts; engine discovers 19 Codex targets all passing Test-PathSafety; core walker finds 23 Codex targets (incl. nested codex-browser-app profile). Installed both scripts to `%LOCALAPPDATA%\MyCleanPC`. Test-PathSafety PASS, Test-Smoke PASS (24 scripts).
+- Housekeeping: removed stray 0-byte `nul` file at repo root (was failing smoke test) and temp probe scripts under tools/.
+- Updated README.md AI-tools row. Not committed yet.

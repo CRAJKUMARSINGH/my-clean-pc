@@ -200,6 +200,8 @@ $script:WhitelistedAppFolders = @(
     [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($env:LOCALAPPDATA, "antigravity-updater")).TrimEnd('\')
     [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($env:LOCALAPPDATA, "qoder-updater")).TrimEnd('\')
     [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($env:LOCALAPPDATA, "cursor-compile-cache")).TrimEnd('\')
+    [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($env:APPDATA, "Codex")).TrimEnd('\')
+    [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($env:LOCALAPPDATA, "Codex")).TrimEnd('\')
 )
 
 # Pre-build temp roots once at load time (used in Test-PathSafety)
@@ -472,6 +474,8 @@ function Get-SafeCleanupTargets {
         "Antigravity", "Antigravity IDE", "antigravity ide",
         # Devin AI
         "devin", "Devin", "DEVIN",
+        # Codex (OpenAI agentic IDE / CEF browser app)
+        "Codex", "codex", "CODEX",
         # Windsurf IDE
         "Windsurf", "WINDSURF", "windsurf",
         # Trae AI
@@ -497,6 +501,7 @@ function Get-SafeCleanupTargets {
         "DawnCache",
         "DawnWebGPUCache",
         "DawnGraphiteCache",
+        "GPUPersistentCache",
         "Crashpad\reports",
         "logs",
         "blob_storage",
@@ -537,7 +542,7 @@ function Get-SafeCleanupTargets {
     #            %APPDATA%\TRAE, %APPDATA%\WINDSURF, %APPDATA%\KIRO
     $dueCacheSubdirs = @(
         "Cache", "Cache\Cache_Data", "CachedData", "CachedExtensionVSIXs",
-        "Code Cache\js", "Code Cache\wasm", "GPUCache", "ShaderCache", "GrShaderCache",
+        "Code Cache\js", "Code Cache\wasm", "GPUCache", "GPUPersistentCache", "ShaderCache", "GrShaderCache",
         "DawnCache", "DawnWebGPUCache", "DawnGraphiteCache", "Crashpad\reports", "logs",
         "blob_storage", "Service Worker\CacheStorage", "Service Worker\ScriptCache", "sentry"
     )
@@ -559,6 +564,48 @@ function Get-SafeCleanupTargets {
                 $targetPath = Join-Path $roamingPath $sub
                 Add-TargetHelper "$($dueApp.Name) Roaming Cache" "$($dueApp.Name) (Roaming\$folderName -> $sub)" $targetPath
             }
+        }
+    }
+
+    # (I) Codex desktop app - embedded CEF/Chromium browser profile
+    #     Root: %APPDATA%\Codex\web\Codex (Default + Profile * hold Cache/Code Cache/GPUCache etc.)
+    #     Top-level component/model caches sit beside the profile dirs.
+    $codexCefRoot = [System.IO.Path]::Combine($env:APPDATA, "Codex\web\Codex")
+    if (Test-Path -LiteralPath $codexCefRoot) {
+        $codexProfileCacheSubdirs = @(
+            "Cache", "Cache\Cache_Data", "Code Cache", "Code Cache\js", "Code Cache\wasm",
+            "GPUCache", "GPUPersistentCache", "ShaderCache", "GrShaderCache",
+            "DawnCache", "DawnWebGPUCache", "DawnGraphiteCache",
+            "component_crx_cache", "BrowserMetrics", "MEIPreload",
+            "OptimizationGuideModelsManifest", "optimization_guide_model_store",
+            "OnDeviceHeadSuggestModel", "OptGuidePredictionModels", "WasmTtsEngine",
+            "Crashpad", "Crashpad\reports", "logs", "blob_storage",
+            "Service Worker\CacheStorage", "Service Worker\ScriptCache",
+            "sentry", "summaries"
+        )
+        $codexProfiles = New-Object System.Collections.Generic.List[string]
+        $codexDefault = Join-Path $codexCefRoot "Default"
+        if (Test-Path -LiteralPath $codexDefault) { $codexProfiles.Add($codexDefault) }
+        foreach ($profDir in [System.IO.Directory]::EnumerateDirectories($codexCefRoot)) {
+            $profName = [System.IO.Path]::GetFileName($profDir)
+            if ($profName -like "Profile *") { $codexProfiles.Add($profDir) }
+        }
+        foreach ($prof in $codexProfiles) {
+            $profLeaf = Split-Path -Leaf $prof
+            foreach ($sub in $codexProfileCacheSubdirs) {
+                $targetPath = Join-Path $prof $sub
+                Add-TargetHelper "Codex App Cache" "Codex ($profLeaf -> $sub)" $targetPath
+            }
+        }
+        # Top-level CEF caches that live beside Default/Profile dirs
+        foreach ($sub in @(
+            "component_crx_cache", "BrowserMetrics", "MEIPreload",
+            "OptimizationGuideModelsManifest", "optimization_guide_model_store",
+            "OnDeviceHeadSuggestModel", "OptGuidePredictionModels", "WasmTtsEngine",
+            "Crashpad", "logs", "blob_storage", "sentry"
+        )) {
+            $targetPath = Join-Path $codexCefRoot $sub
+            Add-TargetHelper "Codex App Cache" "Codex (root -> $sub)" $targetPath
         }
     }
 
